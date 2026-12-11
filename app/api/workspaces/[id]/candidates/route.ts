@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordAuditLog } from "@/lib/supabase/audit";
 import { mapCandidateRow, toDbStage } from "@/lib/supabase/mappers";
 import {
   canManageWorkspaceRole,
@@ -79,6 +80,7 @@ export async function PATCH(
     email?: string;
     stage?: Stage;
     consent?: boolean;
+    resumeClaims?: string[];
   } | null;
 
   if (!body?.id) {
@@ -89,6 +91,7 @@ export async function PATCH(
   if (body.name?.trim()) patch.name = body.name.trim();
   if (body.email?.trim()) patch.email = body.email.trim();
   if (body.stage) patch.stage = toDbStage(body.stage);
+  if (Array.isArray(body.resumeClaims)) patch.resume_claims = body.resumeClaims;
   if (typeof body.consent === "boolean") {
     patch.consent_at = body.consent ? new Date().toISOString() : null;
   }
@@ -108,5 +111,56 @@ export async function PATCH(
     );
   }
 
+  if (body.stage) {
+    await recordAuditLog({
+      workspaceId,
+      actorId: ctx.user.id,
+      action: "candidate.stage_changed",
+      entityType: "candidate",
+      entityId: data.id,
+      metadata: { stage: body.stage },
+    });
+  }
+
   return NextResponse.json({ candidate: mapCandidateRow(data) });
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { id: workspaceId } = await params;
+  const membership = await getServerMembership(workspaceId, ctx.user.id);
+  if (!membership || !canManageWorkspaceRole(membership.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const body = (await request.json().catch(() => null)) as { id?: string } | null;
+  const id = body?.id ?? new URL(request.url).searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "Candidate id is required." }, { status: 400 });
+  }
+
+  const { error } = await ctx.supabase
+    .from("candidates")
+    .delete()
+    .eq("id", id)
+    .eq("workspace_id", workspaceId);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  await recordAuditLog({
+    workspaceId,
+    actorId: ctx.user.id,
+    action: "candidate.deleted",
+    entityType: "candidate",
+    entityId: id,
+  });
+
+  return NextResponse.json({ ok: true });
 }

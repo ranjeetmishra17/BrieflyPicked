@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { getSupabaseBrowserClient, isDemoMode } from "@/lib/providers/supabase";
 
@@ -12,6 +12,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const errParam = new URLSearchParams(window.location.search).get("error");
+    if (errParam === "auth_callback_failed") {
+      setError("Verification or reset link expired or is invalid. Please try again.");
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -78,7 +85,12 @@ export default function LoginPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="login-password">Password</label>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+              <label htmlFor="login-password">Password</label>
+              <Link href="/reset-password" className="text-xs muted">
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="login-password"
               className="input"

@@ -57,7 +57,25 @@ export interface Report {
   overrideReason?: string;
   isDemo?: boolean;
 }
-export interface Offer { id: string; workspaceId: string; candidateId: string; roleId: string; title: string; compensation: string; status: OfferStatus; }
+export interface OfferStatusEntry { status: OfferStatus; at: string; }
+export interface Offer {
+  id: string;
+  workspaceId: string;
+  candidateId: string;
+  roleId: string;
+  title: string;
+  compensation: string;
+  status: OfferStatus;
+  startDate?: string;
+  expiryDate?: string;
+  statusHistory?: OfferStatusEntry[];
+}
+export interface AuditEvent {
+  id: string;
+  action: string;
+  entityType: string;
+  createdAt: string;
+}
 export interface DemoState {
   workspace: Workspace; clients: Client[]; roles: Role[]; candidates: Candidate[]; reports: Report[]; offers: Offer[];
 }

@@ -261,6 +261,23 @@ export async function PATCH(
     return NextResponse.json({ error: error?.message ?? "Failed to update report" }, { status: 500 });
   }
 
+  const stageForDecision =
+    body.decision === "Advance"
+      ? "offer"
+      : body.decision === "Reject"
+        ? "rejected"
+        : body.decision === "Hold"
+          ? "report_ready"
+          : null;
+
+  if (stageForDecision) {
+    await ctx.supabase
+      .from("candidates")
+      .update({ stage: stageForDecision })
+      .eq("id", data.candidate_id)
+      .eq("workspace_id", workspaceId);
+  }
+
   await recordAuditLog({
     workspaceId,
     actorId: ctx.user.id,
@@ -272,8 +289,19 @@ export async function PATCH(
       previousDecision,
       recommendation: mappedExisting.recommendation ?? null,
       overrideReason: body.overrideReason?.trim() ?? null,
+      updatedStage: stageForDecision,
     },
   });
 
-  return NextResponse.json({ report: mapReportRow(data) });
+  return NextResponse.json({
+    report: mapReportRow(data),
+    updatedStage:
+      stageForDecision === "offer"
+        ? "Offer"
+        : stageForDecision === "rejected"
+          ? "Rejected"
+          : stageForDecision === "report_ready"
+            ? "Report Ready"
+            : null,
+  });
 }

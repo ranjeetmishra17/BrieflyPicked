@@ -46,6 +46,12 @@ export default function CandidateInterviewPage({ params }: { params: Promise<{ t
   const [videoState, setVideoState] = useState<VideoState | null>(null);
   const [togglingRecording, setTogglingRecording] = useState(false);
   const [execModeNote, setExecModeNote] = useState("");
+  const [deviceCheck, setDeviceCheck] = useState<{
+    camera: "pending" | "ready" | "blocked";
+    mic: "pending" | "ready" | "blocked";
+    checking: boolean;
+    error: string;
+  }>({ camera: "pending", mic: "pending", checking: false, error: "" });
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ready = consent && identity && aiRule;
   const isCompleted = meta?.status === "completed";
@@ -182,6 +188,38 @@ export default function CandidateInterviewPage({ params }: { params: Promise<{ t
     void loadVideoState();
   }
 
+  async function runDeviceCheck() {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setDeviceCheck({
+        camera: "blocked",
+        mic: "blocked",
+        checking: false,
+        error: "Browser media devices API is unavailable.",
+      });
+      return;
+    }
+    setDeviceCheck((prev) => ({ ...prev, checking: true, error: "" }));
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const hasCam = stream.getVideoTracks().length > 0;
+      const hasMic = stream.getAudioTracks().length > 0;
+      stream.getTracks().forEach((t) => t.stop());
+      setDeviceCheck({
+        camera: hasCam ? "ready" : "blocked",
+        mic: hasMic ? "ready" : "blocked",
+        checking: false,
+        error: "",
+      });
+    } catch (err: unknown) {
+      setDeviceCheck({
+        camera: "blocked",
+        mic: "blocked",
+        checking: false,
+        error: err instanceof Error ? err.message : "Camera or microphone permission was denied.",
+      });
+    }
+  }
+
   async function toggleRecordingConsent() {
     if (isCompleted) return;
     setTogglingRecording(true);
@@ -288,18 +326,45 @@ export default function CandidateInterviewPage({ params }: { params: Promise<{ t
                 </section>
 
                 <section className="card stack">
-                  <h2>Device check</h2>
+                  <div className="row" style={{ justifyContent: "space-between" }}>
+                    <h2>Device check</h2>
+                    <button
+                      type="button"
+                      className="btn secondary sm"
+                      disabled={deviceCheck.checking}
+                      onClick={() => void runDeviceCheck()}
+                    >
+                      {deviceCheck.checking ? "Checking..." : "Test camera & mic"}
+                    </button>
+                  </div>
+                  {deviceCheck.error && (
+                    <div className="notice text-xs" role="alert">
+                      {deviceCheck.error}
+                    </div>
+                  )}
                   <div className="hairline-row">
                     <span className="row">
                       <Camera size={16} /> Camera
                     </span>
-                    <span className="badge gold">Check pending</span>
+                    <span className={deviceCheck.camera === "ready" ? "badge solid" : "badge gold"}>
+                      {deviceCheck.camera === "ready"
+                        ? "Ready"
+                        : deviceCheck.camera === "blocked"
+                          ? "Permission needed"
+                          : "Check pending"}
+                    </span>
                   </div>
                   <div className="hairline-row">
                     <span className="row">
                       <Mic size={16} /> Microphone
                     </span>
-                    <span className="badge gold">Check pending</span>
+                    <span className={deviceCheck.mic === "ready" ? "badge solid" : "badge gold"}>
+                      {deviceCheck.mic === "ready"
+                        ? "Ready"
+                        : deviceCheck.mic === "blocked"
+                          ? "Permission needed"
+                          : "Check pending"}
+                    </span>
                   </div>
                   <div className="hairline-row">
                     <span className="row">

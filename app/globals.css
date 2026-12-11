@@ -1340,3 +1340,111 @@ textarea.input {
     background: var(--surface-active);
   }
 }
+
+
+/* Landing page */
+.landing-page {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+
+.landing-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.landing-main {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 56px 24px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  flex: 1;
+}
+
+.landing-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 720px;
+}
+
+.landing-title {
+  font-family: var(--font-heading);
+  font-size: clamp(28px, 4.5vw, 42px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--maroon);
+}
+
+.landing-subtitle {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 600px;
+}
+
+.landing-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.landing-h2 {
+  font-size: 22px;
+  color: var(--maroon);
+}
+
+.landing-footer {
+  border-top: 1px solid var(--border);
+  padding: 20px 24px;
+}
+
+.landing-footer-inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Interview Room mobile tabs */
+.interview-mobile-tabs {
+  display: none;
+}
+
+@media (max-width: 959px) {
+  .interview-mobile-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .interview-panel {
+    display: none;
+  }
+
+  .interview-panel.mobile-active {
+    display: flex;
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-nav a[href^="#"] {
+    display: none;
+  }
+
+  .landing-main {
+    padding: 36px 16px 48px;
+    gap: 40px;
+  }
+}

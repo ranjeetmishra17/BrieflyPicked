@@ -11,28 +11,32 @@ import {
   ChevronRight,
   ChevronsUpDown,
   ClipboardList,
+  Clock,
+  Eye,
   FileCheck2,
   LayoutDashboard,
   LogOut,
   Play,
   Plus,
-  RotateCcw,
   Search,
   Share2,
+  Trash2,
   Video,
 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
+import { LandingPage } from "@/components/LandingPage";
 import { Logo } from "@/components/Logo";
 import { demoState, starterCode } from "@/lib/demo-data";
 import { runTwoSumTests } from "@/lib/code-runner";
-import { averageRubric, generateDemoReport } from "@/lib/report";
-import { providerStatus } from "@/lib/providers";
+import { averageRubric, EMPTY_RUBRIC, generateDemoReport } from "@/lib/report";
 import { getSupabaseBrowserClient, isDemoMode } from "@/lib/providers/supabase";
 import type {
+  AuditEvent,
   Candidate,
   Decision,
   DemoState,
   InterviewSession,
+  Offer,
   OfferStatus,
   Role,
   Rubric,
@@ -120,7 +124,14 @@ export default function Home() {
   const [section, setSection] = useState<Section>("Pipeline");
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [liveMode, setLiveMode] = useState(() => !isDemoMode());
+  const [authChecked, setAuthChecked] = useState(() => isDemoMode());
+  const [demoEntered, setDemoEntered] = useState(false);
   const [loadingData, setLoadingData] = useState(() => !isDemoMode());
+  const [auditLogs, setAuditLogs] = useState<AuditEvent[]>([]);
+  const [interviewTab, setInterviewTab] = useState<"context" | "code" | "notes">("code");
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [previewOffer, setPreviewOffer] = useState<Offer | null>(null);
+  const [confirmDecision, setConfirmDecision] = useState<{ reportId: string; decision: Decision } | null>(null);
   const [liveWorkspaces, setLiveWorkspaces] = useState<LiveWorkspace[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
   const [members, setMembers] = useState<LiveMember[]>([]);
@@ -145,10 +156,8 @@ export default function Home() {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [code, setCode] = useState(starterCode);
   const [tests, setTests] = useState<TestResult[]>([]);
-  const [notes, setNotes] = useState(
-    "Explained the hash-map approach before coding and handled follow-up questions clearly."
-  );
-  const [rubric, setRubric] = useState<Rubric>(demoState.reports[0].rubric);
+  const [notes, setNotes] = useState("");
+  const [rubric, setRubric] = useState<Rubric>(EMPTY_RUBRIC);
   const [sessions, setSessions] = useState<InterviewSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [sessionSaveState, setSessionSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -187,6 +196,8 @@ export default function Home() {
   const [newOffer, setNewOffer] = useState(() => ({
     candidateId: isDemoMode() ? demoState.candidates[0].id : "",
     compensation: "",
+    startDate: "",
+    expiryDate: "",
   }));
 
   useEffect(() => {
@@ -209,30 +220,46 @@ export default function Home() {
   }, [state]);
 
   useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(""), 4000);
+    return () => clearTimeout(t);
+  }, [message]);
+
+  useEffect(() => {
     if (isDemoMode()) return;
     setLiveMode(true);
     const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
+    if (!supabase) {
+      setAuthChecked(true);
+      setLoadingData(false);
+      return;
+    }
     supabase.auth.getUser().then(({ data }) => {
-      setUserEmail(data.user?.email ?? null);
-    });
+      const email = data.user?.email ?? null;
+      setUserEmail(email);
+      setAuthChecked(true);
+      if (!email) {
+        setLoadingData(false);
+        return;
+      }
 
-    fetch("/api/workspaces")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { workspaces?: LiveWorkspace[] } | null) => {
-        if (!data?.workspaces) return;
-        if (data.workspaces.length === 0) {
-          router.push("/onboarding");
-          return;
-        }
-        setLiveWorkspaces(data.workspaces);
-        const first = data.workspaces[0];
-        setActiveWorkspaceId(first.id);
-        setState((current) => ({
-          ...current,
-          workspace: { id: first.id, name: first.name, type: first.type },
-        }));
-      });
+      fetch("/api/workspaces")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((wsData: { workspaces?: LiveWorkspace[] } | null) => {
+          if (!wsData?.workspaces) return;
+          if (wsData.workspaces.length === 0) {
+            router.push("/onboarding");
+            return;
+          }
+          setLiveWorkspaces(wsData.workspaces);
+          const first = wsData.workspaces[0];
+          setActiveWorkspaceId(first.id);
+          setState((current) => ({
+            ...current,
+            workspace: { id: first.id, name: first.name, type: first.type },
+          }));
+        });
+    });
   }, [router]);
 
   const applySessionToRoom = useCallback(
@@ -249,7 +276,7 @@ export default function Home() {
         setActiveSessionId(null);
         setCode(starterCode);
         setNotes("");
-        setRubric(fallbackRubric ?? demoState.reports[0].rubric);
+        setRubric(fallbackRubric ?? EMPTY_RUBRIC);
         setTests([]);
       }
       setSessionSaveState("idle");
@@ -267,7 +294,7 @@ export default function Home() {
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error ?? "Failed to load workspace data.");
-        return data as DemoState & { sessions?: InterviewSession[] };
+        return data as DemoState & { sessions?: InterviewSession[]; auditLogs?: AuditEvent[] };
       })
       .then((data) => {
         const nextSessions = data.sessions ?? [];
@@ -284,6 +311,7 @@ export default function Home() {
           offers: data.offers ?? [],
         });
         setSessions(nextSessions);
+        setAuditLogs(data.auditLogs ?? []);
         setCandidateId(firstCandId);
         applySessionToRoom(firstSession, firstRep?.rubric);
         setActiveReportId(data.reports?.[0]?.id ?? "");
@@ -428,6 +456,16 @@ export default function Home() {
 
   const rubricAverage = useMemo(() => averageRubric(rubric).toFixed(1), [rubric]);
 
+  useEffect(() => {
+    setElapsedSeconds(0);
+  }, [candidateId, activeSessionId]);
+
+  useEffect(() => {
+    if (section !== "Interview" || activeSession?.status !== "live") return;
+    const id = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [section, activeSession?.status]);
+
   function selectCandidate(id: string) {
     setCandidateId(id);
     const existingReport = state.reports.find((rep) => rep.candidateId === id);
@@ -436,9 +474,10 @@ export default function Home() {
       applySessionToRoom(candSession, existingReport?.rubric);
       return;
     }
-    if (existingReport) {
-      setRubric(existingReport.rubric);
-    }
+    setCode(starterCode);
+    setNotes("");
+    setTests([]);
+    setRubric(existingReport ? existingReport.rubric : EMPTY_RUBRIC);
   }
 
   const persistInterviewSession = useCallback(
@@ -990,6 +1029,7 @@ export default function Home() {
   }
 
   async function decide(reportId: string, decision: Decision) {
+    const targetReport = state.reports.find((r) => r.id === reportId);
     if (liveMode && activeWorkspaceId) {
       setError("");
       const res = await fetch(`/api/workspaces/${activeWorkspaceId}/reports`, {
@@ -999,6 +1039,7 @@ export default function Home() {
       });
       const data = (await res.json().catch(() => ({}))) as {
         report?: DemoState["reports"][number];
+        updatedStage?: Stage | null;
         error?: string;
       };
       if (!res.ok || !data.report) {
@@ -1008,14 +1049,119 @@ export default function Home() {
       setState((current) => ({
         ...current,
         reports: current.reports.map((report) => (report.id === reportId ? data.report! : report)),
+        candidates: data.updatedStage
+          ? current.candidates.map((c) =>
+              c.id === data.report!.candidateId ? { ...c, stage: data.updatedStage! } : c
+            )
+          : current.candidates,
       }));
+      setConfirmDecision(null);
+      setMessage(`Decision recorded: ${decision}.`);
       return;
     }
 
+    const demoStage: Stage | null =
+      decision === "Advance"
+        ? "Offer"
+        : decision === "Reject"
+          ? "Rejected"
+          : decision === "Hold"
+            ? "Report Ready"
+            : null;
     setState((current) => ({
       ...current,
       reports: current.reports.map((report) => (report.id === reportId ? { ...report, decision } : report)),
+      candidates:
+        demoStage && targetReport
+          ? current.candidates.map((c) =>
+              c.id === targetReport.candidateId ? { ...c, stage: demoStage } : c
+            )
+          : current.candidates,
     }));
+    setConfirmDecision(null);
+    setMessage(`Decision recorded: ${decision}.`);
+  }
+
+  async function deleteCandidate(targetId: string) {
+    if (!window.confirm("Remove this candidate and their associated records?")) return;
+    if (liveMode && activeWorkspaceId) {
+      setError("");
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/candidates?id=${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "Failed to delete candidate.");
+        return;
+      }
+    }
+    setState((current) => ({
+      ...current,
+      candidates: current.candidates.filter((c) => c.id !== targetId),
+    }));
+    if (candidateId === targetId) setCandidateId("");
+    setMessage("Candidate removed.");
+  }
+
+  async function deleteRole(targetId: string) {
+    if (!window.confirm("Remove this role? Candidates under this role may also be removed.")) return;
+    if (liveMode && activeWorkspaceId) {
+      setError("");
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/roles?id=${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "Failed to delete role.");
+        return;
+      }
+    }
+    setState((current) => ({
+      ...current,
+      roles: current.roles.filter((r) => r.id !== targetId),
+    }));
+    setMessage("Role removed.");
+  }
+
+  async function deleteClient(targetId: string) {
+    if (!window.confirm("Remove this client?")) return;
+    if (liveMode && activeWorkspaceId) {
+      setError("");
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/clients?id=${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "Failed to delete client.");
+        return;
+      }
+    }
+    setState((current) => ({
+      ...current,
+      clients: current.clients.filter((c) => c.id !== targetId),
+    }));
+    setMessage("Client removed.");
+  }
+
+  async function deleteOffer(targetId: string) {
+    if (!window.confirm("Delete this offer draft?")) return;
+    if (liveMode && activeWorkspaceId) {
+      setError("");
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/offers?id=${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "Failed to delete offer.");
+        return;
+      }
+    }
+    setState((current) => ({
+      ...current,
+      offers: current.offers.filter((o) => o.id !== targetId),
+    }));
+    if (previewOffer?.id === targetId) setPreviewOffer(null);
+    setMessage("Offer removed.");
   }
 
   async function addOffer() {
@@ -1034,6 +1180,8 @@ export default function Home() {
           candidateId: offerCandidate.id,
           compensation: newOffer.compensation || "To be confirmed",
           title: "Offer letter",
+          startDate: newOffer.startDate || undefined,
+          expiryDate: newOffer.expiryDate || undefined,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -1045,7 +1193,7 @@ export default function Home() {
         return;
       }
       setState((current) => ({ ...current, offers: [data.offer!, ...current.offers] }));
-      setNewOffer({ candidateId: state.candidates[0]?.id ?? "", compensation: "" });
+      setNewOffer({ candidateId: state.candidates[0]?.id ?? "", compensation: "", startDate: "", expiryDate: "" });
       setShowAddOffer(false);
       setMessage("Offer draft created.");
       return;
@@ -1061,12 +1209,14 @@ export default function Home() {
           roleId: offerCandidate.roleId,
           title: "Offer letter",
           compensation: newOffer.compensation || "To be confirmed",
+          startDate: newOffer.startDate || undefined,
+          expiryDate: newOffer.expiryDate || undefined,
           status: "Draft",
         },
         ...current.offers,
       ],
     }));
-    setNewOffer({ candidateId: state.candidates[0]?.id ?? "", compensation: "" });
+    setNewOffer({ candidateId: state.candidates[0]?.id ?? "", compensation: "", startDate: "", expiryDate: "" });
     setShowAddOffer(false);
     setMessage("Offer draft created.");
   }
@@ -1104,15 +1254,6 @@ export default function Home() {
       ...current,
       offers: current.offers.map((item) => (item.id === offerId ? { ...item, status } : item)),
     }));
-  }
-
-  function resetDemo() {
-    setState(demoState);
-    setCandidateId(demoState.candidates[0].id);
-    setRubric(demoState.reports[0].rubric);
-    setActiveReportId(demoState.reports[0]?.id ?? "");
-    setStageFilter("All");
-    setMessage("Sample data restored.");
   }
 
   function renderHeaderAction() {
@@ -1163,11 +1304,26 @@ export default function Home() {
         </Link>
       );
     }
+    return null;
+  }
+
+  if (liveMode && !authChecked) {
     return (
-      <button type="button" className="btn secondary" onClick={resetDemo}>
-        <RotateCcw size={16} />
-        <span>Restore sample data</span>
-      </button>
+      <main className="public-shell" style={{ maxWidth: 520, paddingTop: 80 }}>
+        <div className="card stack">
+          <Logo />
+          <p className="muted text-sm">Loading your workspace...</p>
+        </div>
+      </main>
+    );
+  }
+
+  if ((liveMode && authChecked && !userEmail) || (!liveMode && !demoEntered)) {
+    return (
+      <LandingPage
+        demoAvailable={!liveMode}
+        onEnterDemo={() => setDemoEntered(true)}
+      />
     );
   }
 
@@ -1272,10 +1428,12 @@ export default function Home() {
         </nav>
 
         <div className="sidebar-footer stack" style={{ gap: 8 }}>
-          <Link className="sidebar-guest-link" href="/interview/demo-interview">
-            <span className="sidebar-guest-text">Candidate interview link</span>
-            <ArrowUpRight size={15} aria-hidden="true" />
-          </Link>
+          {!liveMode && (
+            <Link className="sidebar-guest-link" href="/interview/demo-interview">
+              <span className="sidebar-guest-text">Sample candidate link</span>
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          )}
           {userEmail && (
             <button
               type="button"
@@ -1608,6 +1766,14 @@ export default function Home() {
                                                   }}
                                                 />
                                               </label>
+                                              <button
+                                                type="button"
+                                                className="btn ghost sm"
+                                                onClick={() => void deleteCandidate(item.id)}
+                                                aria-label={`Remove ${item.name}`}
+                                              >
+                                                <Trash2 size={14} /> Remove
+                                              </button>
                                             </div>
                                           )}
                                         </div>
@@ -1735,6 +1901,14 @@ export default function Home() {
                               {item.jd}
                             </p>
                           </div>
+                          <button
+                            type="button"
+                            className="btn ghost sm"
+                            onClick={() => void deleteRole(item.id)}
+                            aria-label={`Remove role ${item.title}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -1812,7 +1986,15 @@ export default function Home() {
                       </option>
                     ))}
                   </select>
-                  <span className="badge gold mono">Avg {rubricAverage}/10</span>
+                  <span className="badge gold mono">
+                    {Number(rubricAverage) > 0 ? `Avg ${rubricAverage}/10` : "Unscored"}
+                  </span>
+                  <span className="badge mono" title="Session timer">
+                    <Clock size={12} />{" "}
+                    {`${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(
+                      elapsedSeconds % 60
+                    ).padStart(2, "0")}`}
+                  </span>
                   {liveMode && (
                     <select
                       className="input"
@@ -1924,8 +2106,38 @@ export default function Home() {
                 </div>
               )}
 
+              <div className="interview-mobile-tabs" role="tablist" aria-label="Interview panels">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={interviewTab === "context"}
+                  className={`filter-pill ${interviewTab === "context" ? "active" : ""}`}
+                  onClick={() => setInterviewTab("context")}
+                >
+                  Context
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={interviewTab === "code"}
+                  className={`filter-pill ${interviewTab === "code" ? "active" : ""}`}
+                  onClick={() => setInterviewTab("code")}
+                >
+                  Code &amp; tests
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={interviewTab === "notes"}
+                  className={`filter-pill ${interviewTab === "notes" ? "active" : ""}`}
+                  onClick={() => setInterviewTab("notes")}
+                >
+                  Notes &amp; rubric
+                </button>
+              </div>
+
               <div className="interview-grid">
-                <section className="card stack">
+                <section className={`card stack interview-panel ${interviewTab === "context" ? "mobile-active" : ""}`}>
                   <div>
                     <h2>{candidate.name}</h2>
                     <p className="muted" style={{ fontSize: 13 }}>
@@ -1952,7 +2164,7 @@ export default function Home() {
                   </div>
                 </section>
 
-                <section className="card stack">
+                <section className={`card stack interview-panel ${interviewTab === "code" ? "mobile-active" : ""}`}>
                   <div className="row wrap">
                     <div>
                       <h2>Two Sum</h2>
@@ -2001,7 +2213,7 @@ export default function Home() {
                   ))}
                 </section>
 
-                <section className="card stack">
+                <section className={`card stack interview-panel ${interviewTab === "notes" ? "mobile-active" : ""}`}>
                   <h2>Notes &amp; rubric</h2>
                   <textarea
                     className="input"
@@ -2021,7 +2233,7 @@ export default function Home() {
                           {label}
                           <input
                             type="range"
-                            min="1"
+                            min="0"
                             max="10"
                             disabled={liveMode && isSessionCompleted}
                             value={rubric[key]}
@@ -2032,7 +2244,7 @@ export default function Home() {
                             }}
                           />
                         </span>
-                        <span className="score">{rubric[key]}/10</span>
+                        <span className="score">{rubric[key] > 0 ? `${rubric[key]}/10` : "—"}</span>
                       </label>
                     ))}
                   </div>
@@ -2228,21 +2440,27 @@ export default function Home() {
                             <button
                               type="button"
                               className="btn sm"
-                              onClick={() => decide(activeReport.id, "Advance")}
+                              onClick={() =>
+                                setConfirmDecision({ reportId: activeReport.id, decision: "Advance" })
+                              }
                             >
                               Advance
                             </button>
                             <button
                               type="button"
                               className="btn secondary sm"
-                              onClick={() => decide(activeReport.id, "Hold")}
+                              onClick={() =>
+                                setConfirmDecision({ reportId: activeReport.id, decision: "Hold" })
+                              }
                             >
                               Hold
                             </button>
                             <button
                               type="button"
                               className="btn secondary sm"
-                              onClick={() => decide(activeReport.id, "Reject")}
+                              onClick={() =>
+                                setConfirmDecision({ reportId: activeReport.id, decision: "Reject" })
+                              }
                             >
                               Reject
                             </button>
@@ -2261,6 +2479,32 @@ export default function Home() {
                             )}
                           </div>
                         </div>
+                        {confirmDecision && confirmDecision.reportId === activeReport.id && (
+                          <div className="notice row wrap" style={{ marginTop: 12 }}>
+                            <span className="text-sm">
+                              Confirm <strong>{confirmDecision.decision}</strong> for{" "}
+                              <strong>{reportCandidate?.name}</strong>? This updates their pipeline stage.
+                            </span>
+                            <div className="row" style={{ gap: 8 }}>
+                              <button
+                                type="button"
+                                className="btn sm"
+                                onClick={() =>
+                                  void decide(confirmDecision.reportId, confirmDecision.decision)
+                                }
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                className="btn secondary sm"
+                                onClick={() => setConfirmDecision(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
                         {liveMode && shareLinkInfo && (
                           <div className="notice row wrap" style={{ marginTop: 12 }}>
                             <span className="text-xs" style={{ wordBreak: "break-all" }}>
@@ -2323,6 +2567,26 @@ export default function Home() {
                         onChange={(e) => setNewOffer({ ...newOffer, compensation: e.target.value })}
                       />
                     </div>
+                    <div className="field">
+                      <label htmlFor="offer-start">Target start date</label>
+                      <input
+                        id="offer-start"
+                        className="input"
+                        type="date"
+                        value={newOffer.startDate}
+                        onChange={(e) => setNewOffer({ ...newOffer, startDate: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="offer-expiry">Offer expiry date</label>
+                      <input
+                        id="offer-expiry"
+                        className="input"
+                        type="date"
+                        value={newOffer.expiryDate}
+                        onChange={(e) => setNewOffer({ ...newOffer, expiryDate: e.target.value })}
+                      />
+                    </div>
                   </div>
                   <div>
                     <button type="button" className="btn" onClick={addOffer}>
@@ -2369,10 +2633,21 @@ export default function Home() {
                             </div>
                             <span className="muted text-sm">
                               {offer.title} · <span className="mono">{offer.compensation}</span>
+                              {offer.startDate ? ` · Start ${offer.startDate}` : ""}
+                              {offer.expiryDate ? ` · Expires ${offer.expiryDate}` : ""}
                             </span>
                           </div>
 
                           <div className="row wrap" style={{ gap: 8 }}>
+                            <button
+                              type="button"
+                              className="btn ghost sm"
+                              onClick={() =>
+                                setPreviewOffer((cur) => (cur?.id === offer.id ? null : offer))
+                              }
+                            >
+                              <Eye size={14} /> Preview
+                            </button>
                             {offer.status === "Draft" && (
                               <button
                                 type="button"
@@ -2404,6 +2679,14 @@ export default function Home() {
                                 <option key={status}>{status}</option>
                               ))}
                             </select>
+                            <button
+                              type="button"
+                              className="btn ghost sm"
+                              onClick={() => void deleteOffer(offer.id)}
+                              aria-label={`Delete offer for ${offerCandidate?.name ?? offer.title}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           </div>
                         </div>
                       );
@@ -2411,6 +2694,51 @@ export default function Home() {
                   </div>
                 )}
               </section>
+
+              {previewOffer && (() => {
+                const pCand = state.candidates.find((c) => c.id === previewOffer.candidateId);
+                const pRole = state.roles.find((r) => r.id === previewOffer.roleId);
+                const pClient = pRole?.clientId
+                  ? state.clients.find((cl) => cl.id === pRole.clientId)
+                  : null;
+                return (
+                  <section className="card report-doc stack">
+                    <div className="row wrap">
+                      <div>
+                        <div className="eyebrow">Offer letter preview</div>
+                        <h2 style={{ marginTop: 4 }}>{previewOffer.title}</h2>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn secondary sm"
+                        onClick={() => setPreviewOffer(null)}
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <p className="text-sm">
+                      Prepared for <strong>{pCand?.name ?? "Candidate"}</strong> for{" "}
+                      <strong>{pRole?.title ?? "Role"}</strong>
+                      {pClient ? ` (${pClient.name})` : ` (${state.workspace.name})`}.
+                    </p>
+                    <p className="text-sm">
+                      Compensation: <strong className="mono">{previewOffer.compensation}</strong>
+                      {previewOffer.startDate ? ` · Start date: ${previewOffer.startDate}` : ""}
+                      {previewOffer.expiryDate ? ` · Expires: ${previewOffer.expiryDate}` : ""}
+                    </p>
+                    {previewOffer.statusHistory && previewOffer.statusHistory.length > 0 && (
+                      <div className="row wrap" style={{ gap: 6 }}>
+                        <span className="muted text-xs">History:</span>
+                        {previewOffer.statusHistory.map((h, i) => (
+                          <span className="badge" key={`${h.status}-${i}`}>
+                            {h.status} · {new Date(h.at).toLocaleDateString()}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                );
+              })()}
             </div>
           )}
 
@@ -2456,6 +2784,14 @@ export default function Home() {
                                 {client.contactEmail || "Contact email pending"}
                               </span>
                             </span>
+                            <button
+                              type="button"
+                              className="btn ghost sm"
+                              onClick={() => void deleteClient(client.id)}
+                              aria-label={`Remove client ${client.name}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           </div>
                         ))}
                       </div>
@@ -2574,20 +2910,39 @@ export default function Home() {
                 <section className="card stack">
                   <h2>Integrations</h2>
                   <div>
-                    {providerStatus.map((provider) => (
-                      <div className="hairline-row" key={provider.name}>
+                    {[
+                      { name: "Email delivery", detail: "Invites, report shares, and offer letters" },
+                      { name: "Live video", detail: "Consent-gated interview rooms" },
+                      { name: "AI evaluation", detail: "Evidence-based report summaries" },
+                      { name: "Code sandbox", detail: "Isolated test execution" },
+                    ].map((item) => (
+                      <div className="hairline-row" key={item.name}>
                         <span>
-                          <strong>{provider.name}</strong>
+                          <strong>{item.name}</strong>
                           <br />
-                          <span className="muted text-xs">
-                            {provider.status}
-                          </span>
+                          <span className="muted text-xs">{item.detail}</span>
                         </span>
-                        <span className="badge gold">Not connected</span>
+                        <span className="badge">Configured on server</span>
                       </div>
                     ))}
                   </div>
                 </section>
+
+                {liveMode && auditLogs.length > 0 && (
+                  <section className="card stack">
+                    <h2>Recent activity</h2>
+                    <div>
+                      {auditLogs.slice(0, 6).map((evt) => (
+                        <div className="hairline-row" key={evt.id}>
+                          <span className="text-xs mono">{evt.action}</span>
+                          <span className="muted text-xs">
+                            {new Date(evt.createdAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
                 <section className="card stack">
                   <h2>Usage</h2>

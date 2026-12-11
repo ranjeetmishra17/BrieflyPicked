@@ -15,13 +15,13 @@ const SESSION_COLUMNS =
   "id, workspace_id, candidate_id, role_id, interviewer_id, status, ai_assistance_policy, recording_consent_at, transcription_consent_at, code_snapshot, notes, rubric, test_results, created_at, updated_at";
 
 const DEFAULT_RUBRIC: Rubric = {
-  problem: 7,
-  approach: 7,
-  correctness: 7,
-  edgeCases: 7,
-  complexity: 7,
-  codeQuality: 7,
-  communication: 7,
+  problem: 0,
+  approach: 0,
+  correctness: 0,
+  edgeCases: 0,
+  complexity: 0,
+  codeQuality: 0,
+  communication: 0,
 };
 
 export async function GET(

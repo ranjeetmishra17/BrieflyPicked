@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordAuditLog } from "@/lib/supabase/audit";
 import { mapClientRow } from "@/lib/supabase/mappers";
 import {
   canManageWorkspaceRole,
@@ -95,4 +96,44 @@ export async function PATCH(
   }
 
   return NextResponse.json({ client: mapClientRow(data) });
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { id: workspaceId } = await params;
+  const membership = await getServerMembership(workspaceId, ctx.user.id);
+  if (!membership || !canManageWorkspaceRole(membership.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const body = (await request.json().catch(() => null)) as { id?: string } | null;
+  const id = body?.id ?? new URL(request.url).searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "Client id is required." }, { status: 400 });
+  }
+
+  const { error } = await ctx.supabase
+    .from("clients")
+    .delete()
+    .eq("id", id)
+    .eq("workspace_id", workspaceId);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  await recordAuditLog({
+    workspaceId,
+    actorId: ctx.user.id,
+    action: "client.deleted",
+    entityType: "client",
+    entityId: id,
+  });
+
+  return NextResponse.json({ ok: true });
 }

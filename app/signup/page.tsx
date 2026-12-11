@@ -15,6 +15,29 @@ export default function SignupPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [resending, setResending] = useState(false);
+
+  async function handleResendConfirmation() {
+    if (!email.trim()) {
+      setError("Enter your work email first.");
+      return;
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setResending(true);
+    const { error: resendErr } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim(),
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    setResending(false);
+    if (resendErr) {
+      setError(resendErr.message);
+      return;
+    }
+    setNotice("Verification email resent. Check your inbox.");
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -90,7 +113,7 @@ export default function SignupPage() {
               autoComplete="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="Ranjeet Mishra"
+              placeholder="Alex Rivera"
             />
           </div>
 
@@ -126,6 +149,17 @@ export default function SignupPage() {
           <button type="submit" className="btn" disabled={loading}>
             {loading ? "Creating account..." : "Create account"}
           </button>
+
+          {notice && (
+            <button
+              type="button"
+              className="btn secondary sm"
+              disabled={resending}
+              onClick={() => void handleResendConfirmation()}
+            >
+              {resending ? "Resending..." : "Resend verification email"}
+            </button>
+          )}
         </form>
 
         <p className="muted text-sm" style={{ textAlign: "center" }}>

@@ -259,16 +259,35 @@ export async function generateLogicReport(input: {
       ? json.recommendation
       : demoBase.recommendation ?? "Hold";
 
+  const totalTests = input.tests.length;
+  const passedTests = input.tests.filter((t) => t.passed).length;
+  let overall =
+    typeof json.overall === "number"
+      ? Math.min(10, Math.max(0, Number(json.overall.toFixed(1))))
+      : demoBase.overall;
+  let finalConf = conf;
+  let finalRec = rec;
+  const redFlags = Array.isArray(json.redFlags) ? json.redFlags.map(String) : [];
+
+  if (totalTests > 0 && passedTests === 0) {
+    overall = Math.min(overall, 4.5);
+    finalConf = "Low";
+    if (finalRec === "Advance") finalRec = "Hold";
+    if (!redFlags.some((f) => f.toLowerCase().includes("test"))) {
+      redFlags.unshift(`0/${totalTests} automated sample tests passed.`);
+    }
+  }
+
   return {
     ...demoBase,
-    overall: typeof json.overall === "number" ? Math.min(10, Math.max(0, Number(json.overall.toFixed(1)))) : demoBase.overall,
-    confidence: conf,
-    recommendation: rec,
+    overall,
+    confidence: finalConf,
+    recommendation: finalRec,
     summary: typeof json.summary === "string" && json.summary.trim() ? json.summary.trim() : demoBase.summary,
     evidence: Array.isArray(json.evidence) ? json.evidence.map(String) : demoBase.evidence,
     strengths: Array.isArray(json.strengths) ? json.strengths.map(String) : demoBase.strengths,
     gaps: Array.isArray(json.gaps) ? json.gaps.map(String) : demoBase.gaps,
-    redFlags: Array.isArray(json.redFlags) ? json.redFlags.map(String) : [],
+    redFlags,
     followUps: Array.isArray(json.followUps) ? json.followUps.map(String) : demoBase.followUps,
     dimensions: Array.isArray(json.dimensions)
       ? (json.dimensions as ReportDimension[])

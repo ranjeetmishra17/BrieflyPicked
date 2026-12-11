@@ -6,6 +6,7 @@ import type {
   InterviewSession,
   Offer,
   OfferStatus,
+  OfferStatusEntry,
   Report,
   ReportDimension,
   Role,
@@ -270,6 +271,14 @@ export function mapReportRow(row: {
   };
 }
 
+export function serializeOfferBody(meta: {
+  startDate?: string;
+  expiryDate?: string;
+  statusHistory?: OfferStatusEntry[];
+}): string {
+  return JSON.stringify(meta);
+}
+
 export function mapOfferRow(row: {
   id: string;
   workspace_id: string;
@@ -278,7 +287,21 @@ export function mapOfferRow(row: {
   title: string;
   compensation: string | null;
   status: string;
+  body?: string | null;
 }): Offer {
+  let meta: {
+    startDate?: string;
+    expiryDate?: string;
+    statusHistory?: OfferStatusEntry[];
+  } = {};
+  if (row.body) {
+    try {
+      const parsed = JSON.parse(row.body) as typeof meta;
+      if (parsed && typeof parsed === "object") meta = parsed;
+    } catch {
+      // ignore legacy plain-text body
+    }
+  }
   return {
     id: row.id,
     workspaceId: row.workspace_id,
@@ -287,17 +310,20 @@ export function mapOfferRow(row: {
     title: row.title,
     compensation: row.compensation ?? "To be confirmed",
     status: fromDbOfferStatus(row.status),
+    startDate: meta.startDate,
+    expiryDate: meta.expiryDate,
+    statusHistory: Array.isArray(meta.statusHistory) ? meta.statusHistory : undefined,
   };
 }
 
 const DEFAULT_RUBRIC: Rubric = {
-  problem: 7,
-  approach: 7,
-  correctness: 7,
-  edgeCases: 7,
-  complexity: 7,
-  codeQuality: 7,
-  communication: 7,
+  problem: 0,
+  approach: 0,
+  correctness: 0,
+  edgeCases: 0,
+  complexity: 0,
+  codeQuality: 0,
+  communication: 0,
 };
 
 export function mapInterviewSessionRow(row: {

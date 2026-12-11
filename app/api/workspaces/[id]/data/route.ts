@@ -37,7 +37,7 @@ export async function GET(
   const isAgency = workspace.type === "agency";
   const isClientViewer = membership.role === "client_viewer";
 
-  const [clientsRes, rolesRes, candidatesRes, sessionsRes, reportsRes, offersRes] = await Promise.all([
+  const [clientsRes, rolesRes, candidatesRes, sessionsRes, reportsRes, offersRes, auditRes] = await Promise.all([
     isAgency
       ? ctx.supabase
           .from("clients")
@@ -71,9 +71,17 @@ export async function GET(
       .order("created_at", { ascending: false }),
     ctx.supabase
       .from("offers")
-      .select("id, workspace_id, candidate_id, role_id, title, compensation, status")
+      .select("id, workspace_id, candidate_id, role_id, title, compensation, status, body")
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false }),
+    membership.role === "owner" || membership.role === "admin"
+      ? ctx.supabase
+          .from("audit_logs")
+          .select("id, action, entity_type, created_at")
+          .eq("workspace_id", workspaceId)
+          .order("created_at", { ascending: false })
+          .limit(20)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const firstError =
@@ -105,6 +113,13 @@ export async function GET(
     offers = offers.filter((o) => allowedRoleIds.has(o.roleId));
   }
 
+  const auditLogs = (auditRes?.data ?? []).map((row) => ({
+    id: row.id,
+    action: row.action,
+    entityType: row.entity_type,
+    createdAt: row.created_at,
+  }));
+
   return NextResponse.json({
     workspace,
     role: membership.role,
@@ -114,5 +129,6 @@ export async function GET(
     sessions,
     reports,
     offers,
+    auditLogs,
   });
 }
