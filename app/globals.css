@@ -2111,3 +2111,169 @@ textarea.input {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* ==========================================================================
+   Scroll Story, Animated Hero Sequence & 320px-1920px Responsive Polish
+   ========================================================================== */
+
+.lp-float-4 {
+  bottom: -18px;
+  right: 28px;
+}
+
+.lp-float-card.is-lit {
+  border-color: var(--navy);
+  box-shadow: 0 22px 48px rgba(7, 24, 46, 0.42);
+  transform: translateY(-4px);
+}
+
+.lp-claim-pill {
+  transition: background 240ms ease, color 240ms ease, border-color 240ms ease;
+}
+
+.lp-claim-pill.is-lit {
+  background: var(--navy);
+  color: var(--white);
+  border-color: var(--navy);
+}
+
+/* 4-Chapter Scroll Story */
+.lp-scroll-story {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 36px;
+  align-items: start;
+}
+
+.lp-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.lp-chapter-btn {
+  text-align: left;
+  width: 100%;
+  background: var(--white);
+  border: 1px solid rgba(11, 42, 74, 0.14);
+  border-radius: 14px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease, background 180ms ease;
+}
+
+.lp-chapter-btn:hover {
+  border-color: rgba(11, 42, 74, 0.34);
+  transform: translateY(-1px);
+}
+
+.lp-chapter-btn.active {
+  background: rgba(11, 42, 74, 0.04);
+  border-color: var(--navy);
+  box-shadow: 0 14px 32px rgba(7, 24, 46, 0.08);
+}
+
+.lp-sticky-stage {
+  position: sticky;
+  top: 88px;
+  background: linear-gradient(160deg, #07182e 0%, #0b2a4a 100%);
+  border-radius: 18px;
+  padding: 24px;
+  color: var(--white);
+  box-shadow: 0 24px 60px rgba(7, 24, 46, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.lp-sticky-card {
+  background: var(--white);
+  color: var(--deep-navy);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Pipeline Summary Metrics Strip */
+.metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metric-tile {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.metric-value {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--deep-navy);
+  line-height: 1.2;
+}
+
+/* Ultra-safe 320px-1920px containment & >=44px mobile touch targets */
+.lp-shell,
+.app-shell,
+.main,
+.public-shell {
+  overflow-x: clip;
+}
+
+@media (max-width: 1080px) {
+  .lp-scroll-story {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-sticky-stage {
+    position: static;
+  }
+
+  .lp-float-mobile-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .metrics-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .btn,
+  .filter-pill,
+  .lp-tab,
+  .lp-btn-light,
+  .lp-btn-ghost-dark {
+    min-height: 44px;
+  }
+
+  .btn.sm {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 390px) {
+  .lp-float-mobile-row,
+  .metrics-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-preview-topbar {
+    padding: 10px 12px;
+  }
+
+  .lp-preview-col {
+    padding: 12px;
+  }
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Building2,
@@ -11,6 +11,7 @@ import {
   FileCheck2,
   Lock,
   Menu,
+  Play,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -20,6 +21,33 @@ import {
 import { Logo } from "@/components/Logo";
 
 type ProductTab = "interview" | "report" | "pipeline";
+
+const CHAPTERS = [
+  {
+    id: 0,
+    eyebrow: "Chapter 01",
+    title: "Start with the claim",
+    desc: "Place extracted resume claims directly beside the role requirements before the interview begins.",
+  },
+  {
+    id: 1,
+    eyebrow: "Chapter 02",
+    title: "See the thinking live",
+    desc: "Run the technical round in one focused room with live code, automated tests, interviewer notes, and rubric scoring.",
+  },
+  {
+    id: 2,
+    eyebrow: "Chapter 03",
+    title: "Turn the round into evidence",
+    desc: "Generate a structured report with logic, correctness, edge cases, communication, claim verification, red flags, and follow-ups.",
+  },
+  {
+    id: 3,
+    eyebrow: "Chapter 04",
+    title: "Decide with confidence",
+    desc: "Record an audited human decision, share the single-report link with clients, move the pipeline, and send the offer.",
+  },
+] as const;
 
 const FAQ_ITEMS = [
   {
@@ -51,12 +79,42 @@ export function LandingPage({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ProductTab>("interview");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [activeBeat, setActiveBeat] = useState(0);
+  const [activeChapter, setActiveChapter] = useState(0);
+  const chapterRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+    const id = setInterval(() => setActiveBeat((b) => (b + 1) % 4), 2400);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const idx = Number(entry.target.getAttribute("data-chapter"));
+            if (!Number.isNaN(idx)) setActiveChapter(idx);
+          }
+        }
+      },
+      { rootMargin: "-35% 0px -45% 0px", threshold: 0.2 }
+    );
+    chapterRefs.current.forEach((el) => {
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
   }, []);
 
   return (
@@ -151,8 +209,8 @@ export function LandingPage({
               <Link href="/signup" className="lp-btn-light">
                 Start hiring <ArrowRight size={15} />
               </Link>
-              <a href="#how-it-works" className="lp-btn-ghost-dark">
-                See how it works
+              <a href="#scroll-story" className="lp-btn-ghost-dark">
+                <Play size={14} /> Watch the flow
               </a>
               {demoAvailable && onEnterDemo && (
                 <button type="button" className="lp-btn-ghost-dark" onClick={onEnterDemo}>
@@ -175,31 +233,39 @@ export function LandingPage({
 
             {/* Dominant Visual: Realistic BrieflyPicked Interview Room Preview */}
             <div className="lp-hero-stage" aria-label="BrieflyPicked Interview Room preview">
-              <div className="lp-float-card lp-float-1">
+              <div className={`lp-float-card lp-float-1 ${activeBeat === 0 ? "is-lit" : ""}`}>
                 <CheckCircle2 size={16} color="#0B2A4A" />
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 700 }}>Resume claim verified</div>
+                  <div style={{ fontSize: 12, fontWeight: 700 }}>Claim verified</div>
                   <div className="muted text-xs">O(n) hash-map optimization demonstrated</div>
                 </div>
               </div>
 
-              <div className="lp-float-card lp-float-2">
+              <div className={`lp-float-card lp-float-2 ${activeBeat === 2 ? "is-lit" : ""}`}>
                 <FileCheck2 size={16} color="#0B2A4A" />
                 <div>
                   <div className="mono" style={{ fontSize: 13, fontWeight: 700 }}>
-                    Logic score 8.4/10
+                    Logic 8.4/10
                   </div>
-                  <div className="muted text-xs">High confidence · Human decision pending</div>
+                  <div className="muted text-xs">High confidence · Evidence grounded</div>
                 </div>
               </div>
 
-              <div className="lp-float-card lp-float-3">
+              <div className={`lp-float-card lp-float-3 ${activeBeat === 1 ? "is-lit" : ""}`}>
                 <Code2 size={16} color="#0B2A4A" />
                 <div>
                   <div className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
                     4/4 tests passed
                   </div>
                   <div className="muted text-xs">Edge cases &amp; duplicate keys covered</div>
+                </div>
+              </div>
+
+              <div className={`lp-float-card lp-float-4 ${activeBeat === 3 ? "is-lit" : ""}`}>
+                <UserCheck size={16} color="#0B2A4A" />
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 700 }}>Decision: Advance</div>
+                  <div className="muted text-xs">Confirmed by hiring lead</div>
                 </div>
               </div>
 
@@ -212,7 +278,9 @@ export function LandingPage({
                   </div>
                   <div className="row" style={{ gap: 8 }}>
                     <span className="badge mono">00:24:18</span>
-                    <span className="badge gold mono">Avg 8.4/10</span>
+                    <span className="badge gold mono">
+                      {activeBeat >= 2 ? "Logic 8.4/10" : "Scoring live"}
+                    </span>
                   </div>
                 </div>
 
@@ -221,7 +289,9 @@ export function LandingPage({
                   <div className="lp-preview-col">
                     <div className="eyebrow">Candidate &amp; resume claims</div>
                     <div className="stack" style={{ gap: 6 }}>
-                      <span className="badge">Led React 19 migration</span>
+                      <span className={`badge lp-claim-pill ${activeBeat === 0 ? "is-lit" : ""}`}>
+                        Led React 19 migration
+                      </span>
                       <span className="badge">Reduced checkout p99 by 42%</span>
                       <span className="badge">Built TypeScript SDK</span>
                     </div>
@@ -252,7 +322,9 @@ export function LandingPage({
                     </pre>
                     <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
                       <span className="text-xs muted">Sample test suite</span>
-                      <span className="badge solid mono">4/4 PASS</span>
+                      <span className={`badge mono ${activeBeat >= 1 ? "solid" : ""}`}>
+                        {activeBeat >= 1 ? "4/4 PASS" : "Running..."}
+                      </span>
                     </div>
                   </div>
 
@@ -286,14 +358,126 @@ export function LandingPage({
               {/* Mobile simplified insight strip */}
               <div className="lp-float-mobile-row">
                 <div className="card" style={{ padding: 12 }}>
-                  <div className="text-xs" style={{ fontWeight: 700 }}>Resume claim verified</div>
+                  <div className="text-xs" style={{ fontWeight: 700 }}>Claim verified</div>
                 </div>
                 <div className="card" style={{ padding: 12 }}>
-                  <div className="text-xs mono" style={{ fontWeight: 700 }}>Logic score 8.4/10</div>
+                  <div className="text-xs mono" style={{ fontWeight: 700 }}>Logic 8.4/10</div>
                 </div>
                 <div className="card" style={{ padding: 12 }}>
                   <div className="text-xs mono" style={{ fontWeight: 700 }}>4/4 tests passed</div>
                 </div>
+                <div className="card" style={{ padding: 12 }}>
+                  <div className="text-xs" style={{ fontWeight: 700 }}>Decision: Advance</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Scroll Story — Watch a Resume Claim Become Hiring Evidence */}
+        <section id="scroll-story" className="lp-sec-tinted">
+          <div className="lp-container">
+            <div className="lp-sec-head">
+              <div className="eyebrow">The evidence flow</div>
+              <h2 className="lp-sec-title">Watch a resume claim become hiring evidence</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Follow one candidate from initial claim to verified code, evidence report, and
+                final human decision.
+              </p>
+            </div>
+
+            <div className="lp-scroll-story">
+              <div className="lp-chapters">
+                {CHAPTERS.map((ch, idx) => (
+                  <button
+                    key={ch.id}
+                    ref={(el) => {
+                      chapterRefs.current[idx] = el;
+                    }}
+                    data-chapter={idx}
+                    type="button"
+                    className={`lp-chapter-btn ${activeChapter === idx ? "active" : ""}`}
+                    onClick={() => setActiveChapter(idx)}
+                  >
+                    <span className="eyebrow">{ch.eyebrow}</span>
+                    <h3>{ch.title}</h3>
+                    <p className="muted text-sm" style={{ margin: 0 }}>
+                      {ch.desc}
+                    </p>
+                  </button>
+                ))}
+              </div>
+
+              <div className="lp-sticky-stage" aria-live="polite">
+                {activeChapter === 0 && (
+                  <div className="lp-sticky-card">
+                    <div className="row" style={{ justifyContent: "space-between" }}>
+                      <strong>Chapter 01 · Resume vs. JD</strong>
+                      <span className="badge solid">Intake</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Claim: Reduced checkout p99 by 42%</span>
+                      <span className="badge">To verify</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">JD: High-throughput state &amp; API design</span>
+                      <span className="badge">Matched</span>
+                    </div>
+                  </div>
+                )}
+
+                {activeChapter === 1 && (
+                  <div className="lp-sticky-card">
+                    <div className="row" style={{ justifyContent: "space-between" }}>
+                      <strong>Chapter 02 · Live Technical Round</strong>
+                      <span className="badge solid mono">4/4 PASS</span>
+                    </div>
+                    <pre className="lp-code-mock" style={{ fontSize: 11.5 }}>
+{`if (seen.has(need)) return [seen.get(need), i];`}
+                    </pre>
+                    <p className="muted text-xs" style={{ margin: 0 }}>
+                      Interviewer note: &ldquo;Explained O(n) space/time trade-off cleanly.&rdquo;
+                    </p>
+                  </div>
+                )}
+
+                {activeChapter === 2 && (
+                  <div className="lp-sticky-card">
+                    <div className="row" style={{ justifyContent: "space-between" }}>
+                      <strong>Chapter 03 · Evidence Report</strong>
+                      <span className="badge solid mono">8.4/10 · High</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Correctness &amp; edge cases</span>
+                      <span className="mono text-xs" style={{ fontWeight: 700 }}>9/10</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Resume claim verification</span>
+                      <span className="badge solid">Evidenced</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Red flags</span>
+                      <span className="badge">None</span>
+                    </div>
+                  </div>
+                )}
+
+                {activeChapter === 3 && (
+                  <div className="lp-sticky-card">
+                    <div className="row" style={{ justifyContent: "space-between" }}>
+                      <strong>Chapter 04 · Confident Decision</strong>
+                      <span className="badge solid">Advance → Offer</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Shared client report link</span>
+                      <span className="badge">Active · Expiring</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Pipeline stage</span>
+                      <span className="badge solid">Offer</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

@@ -1522,6 +1522,27 @@ export default function Home() {
 
           {section === "Pipeline" && (
             <div key="Pipeline" className="section-animate stack">
+              <div className="metrics-strip" aria-label="Pipeline summary">
+                <div className="metric-tile">
+                  <span className="muted text-xs">Candidates</span>
+                  <span className="metric-value">{state.candidates.length}</span>
+                </div>
+                <div className="metric-tile">
+                  <span className="muted text-xs">Technical round</span>
+                  <span className="metric-value">
+                    {state.candidates.filter((c) => c.stage === "Technical").length}
+                  </span>
+                </div>
+                <div className="metric-tile">
+                  <span className="muted text-xs">Reports</span>
+                  <span className="metric-value">{state.reports.length}</span>
+                </div>
+                <div className="metric-tile">
+                  <span className="muted text-xs">Offers</span>
+                  <span className="metric-value">{state.offers.length}</span>
+                </div>
+              </div>
+
               <div className="row wrap">
                 <div className="filter-bar" role="tablist" aria-label="Pipeline view">
                   <button
