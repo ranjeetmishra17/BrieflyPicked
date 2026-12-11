@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Logo } from "@/components/Logo";
+import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { getSupabaseBrowserClient, isDemoMode } from "@/lib/providers/supabase";
 
 export default function ResetPasswordPage() {
@@ -67,85 +67,78 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="public-shell" style={{ maxWidth: 440, paddingTop: 64 }}>
-      <div className="stack" style={{ gap: 24 }}>
-        <div className="stack" style={{ gap: 8 }}>
-          <Logo />
-          <h1 style={{ fontSize: 22, marginTop: 8 }}>
-            {hasSession ? "Set a new password" : "Reset your password"}
-          </h1>
-          <p className="muted text-sm">
-            {hasSession
-              ? "Choose a new password for your BrieflyPicked account."
-              : "Enter your work email and we will send a secure reset link."}
-          </p>
-        </div>
-
-        {hasSession ? (
-          <form className="card stack" onSubmit={handleUpdatePassword}>
-            {error && (
-              <div className="notice" role="alert">
-                {error}
-              </div>
-            )}
-            {notice && (
-              <div className="notice" role="status">
-                {notice}
-              </div>
-            )}
-            <div className="field">
-              <label htmlFor="new-password">New password</label>
-              <input
-                id="new-password"
-                className="input"
-                type="password"
-                required
-                minLength={6}
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="At least 6 characters"
-              />
+    <AuthSplitLayout
+      title={hasSession ? "Set a new password" : "Reset your password"}
+      subtitle={
+        hasSession
+          ? "Choose a new password for your BrieflyPicked account."
+          : "Enter your work email and we will send a secure reset link."
+      }
+    >
+      {hasSession ? (
+        <form className="card stack" onSubmit={handleUpdatePassword}>
+          {error && (
+            <div className="notice" role="alert">
+              {error}
             </div>
-            <button type="submit" className="btn" disabled={loading}>
-              {loading ? "Updating..." : "Update password"}
-            </button>
-          </form>
-        ) : (
-          <form className="card stack" onSubmit={handleRequestReset}>
-            {error && (
-              <div className="notice" role="alert">
-                {error}
-              </div>
-            )}
-            {notice && (
-              <div className="notice" role="status">
-                {notice}
-              </div>
-            )}
-            <div className="field">
-              <label htmlFor="reset-email">Work email</label>
-              <input
-                id="reset-email"
-                className="input"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-              />
+          )}
+          {notice && (
+            <div className="notice" role="status">
+              {notice}
             </div>
-            <button type="submit" className="btn" disabled={loading}>
-              {loading ? "Sending link..." : "Send reset link"}
-            </button>
-          </form>
-        )}
+          )}
+          <div className="field">
+            <label htmlFor="new-password">New password</label>
+            <input
+              id="new-password"
+              className="input"
+              type="password"
+              required
+              minLength={6}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="At least 6 characters"
+            />
+          </div>
+          <button type="submit" className="btn" disabled={loading}>
+            {loading ? "Updating..." : "Update password"}
+          </button>
+        </form>
+      ) : (
+        <form className="card stack" onSubmit={handleRequestReset}>
+          {error && (
+            <div className="notice" role="alert">
+              {error}
+            </div>
+          )}
+          {notice && (
+            <div className="notice" role="status">
+              {notice}
+            </div>
+          )}
+          <div className="field">
+            <label htmlFor="reset-email">Work email</label>
+            <input
+              id="reset-email"
+              className="input"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@company.com"
+            />
+          </div>
+          <button type="submit" className="btn" disabled={loading}>
+            {loading ? "Sending link..." : "Send reset link"}
+          </button>
+        </form>
+      )}
 
-        <p className="muted text-sm" style={{ textAlign: "center" }}>
-          <Link href="/login">Back to sign in</Link>
-        </p>
-      </div>
-    </main>
+      <p className="muted text-sm" style={{ textAlign: "center" }}>
+        <Link href="/login">Back to sign in</Link>
+      </p>
+    </AuthSplitLayout>
   );
 }

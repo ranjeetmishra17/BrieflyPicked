@@ -1,8 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Code2, FileCheck2, ShieldCheck, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  Code2,
+  FileCheck2,
+  Lock,
+  Menu,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
 import { Logo } from "@/components/Logo";
+
+type ProductTab = "interview" | "report" | "pipeline";
+
+const FAQ_ITEMS = [
+  {
+    q: "Do candidates need to create an account before an interview?",
+    a: "No. Candidates join through a unique, expiring guest link tied to their session after confirming their identity, consent, and AI-assistance rules.",
+  },
+  {
+    q: "Can BrieflyPicked auto-reject a candidate?",
+    a: "Never. The evaluation report organizes session evidence, test results, and resume-claim verification, and an authenticated human team member always confirms Advance, Hold, or Reject.",
+  },
+  {
+    q: "How do agencies keep client data separated?",
+    a: "Agency workspaces include a client layer with row-level security. Client viewers only see roles, candidates, and reports explicitly scoped to their assigned client.",
+  },
+  {
+    q: "Are candidate resumes and interview recordings private?",
+    a: "Resumes are stored in a private bucket and accessed only through short-lived signed URLs for authorized workspace members. Recording stays off by default until explicit candidate consent.",
+  },
+];
 
 export function LandingPage({
   demoAvailable,
@@ -11,170 +47,727 @@ export function LandingPage({
   demoAvailable: boolean;
   onEnterDemo?: () => void;
 }) {
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<ProductTab>("interview");
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
-    <div className="landing-page">
-      <header className="public-header">
-        <div className="public-header-inner">
+    <div className="lp-shell">
+      {/* 1. Sticky Glass Navigation */}
+      <header className={`lp-header ${scrolled ? "scrolled" : ""}`}>
+        <div className="lp-container lp-header-inner">
           <Logo />
-          <nav className="landing-nav" aria-label="Primary">
-            <a href="#how-it-works" className="btn ghost sm">
+
+          <nav className="lp-nav-links" aria-label="Primary navigation">
+            <a className="lp-nav-link" href="#product-story">
+              Product
+            </a>
+            <a className="lp-nav-link" href="#how-it-works">
               How it works
             </a>
-            <a href="#use-cases" className="btn ghost sm">
-              Teams
+            <a className="lp-nav-link" href="#for-agencies">
+              For Agencies
             </a>
-            <a href="#faq" className="btn ghost sm">
+            <a className="lp-nav-link" href="#for-companies">
+              For Companies
+            </a>
+            <a className="lp-nav-link" href="#faq">
               FAQ
             </a>
-            <Link href="/login" className="btn secondary sm">
-              Sign in
+          </nav>
+
+          <div className="lp-nav-actions">
+            <Link href="/login" className="lp-btn-ghost-dark">
+              Login
             </Link>
-            <Link href="/signup" className="btn sm">
+            <Link href="/signup" className="lp-btn-light">
               Get started
             </Link>
-          </nav>
+          </div>
+
+          <button
+            type="button"
+            className="lp-mobile-menu-btn"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((o) => !o)}
+          >
+            {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+        </div>
+
+        <div className={`lp-mobile-drawer ${mobileMenuOpen ? "open" : ""}`}>
+          <a className="lp-nav-link" href="#product-story" onClick={() => setMobileMenuOpen(false)}>
+            Product
+          </a>
+          <a className="lp-nav-link" href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>
+            How it works
+          </a>
+          <a className="lp-nav-link" href="#for-agencies" onClick={() => setMobileMenuOpen(false)}>
+            For Agencies
+          </a>
+          <a className="lp-nav-link" href="#for-companies" onClick={() => setMobileMenuOpen(false)}>
+            For Companies
+          </a>
+          <a className="lp-nav-link" href="#faq" onClick={() => setMobileMenuOpen(false)}>
+            FAQ
+          </a>
+          <div className="row" style={{ gap: 10, paddingTop: 8 }}>
+            <Link href="/login" className="lp-btn-ghost-dark" style={{ flex: 1 }}>
+              Login
+            </Link>
+            <Link href="/signup" className="lp-btn-light" style={{ flex: 1 }}>
+              Get started
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="landing-main">
-        <section className="landing-hero">
-          <div className="eyebrow">Technical hiring, structured</div>
-          <h1 className="landing-title">
-            Evidence-based technical interviews for teams that hire on signal.
-          </h1>
-          <p className="landing-subtitle">
-            Run focused coding rounds, verify resume claims against real code and test results,
-            and ship structured evaluation reports — with human decisions at every step.
-          </p>
-          <div className="row wrap" style={{ gap: 12, marginTop: 8 }}>
-            <Link href="/signup" className="btn">
-              Get started <ArrowRight size={15} />
-            </Link>
-            <Link href="/login" className="btn secondary">
-              Sign in
-            </Link>
-            {demoAvailable && onEnterDemo && (
-              <button type="button" className="btn ghost" onClick={onEnterDemo}>
-                Explore demo workspace
+      <main>
+        {/* 2. Deep Navy Hero — Product-First Composition */}
+        <section className="lp-hero">
+          <div className="lp-container lp-hero-inner">
+            <div className="lp-eyebrow-pill">
+              <Sparkles size={13} />
+              <span>AI technical interviews with evidence</span>
+            </div>
+
+            <h1 className="lp-hero-title">Hire on evidence, not resume claims.</h1>
+
+            <p className="lp-hero-sub">
+              Resume claims, job requirements, live code execution, interviewer notes, and
+              evidence-based logic reports come together in one focused technical interview room.
+            </p>
+
+            <div className="row wrap" style={{ gap: 12, justifyContent: "center" }}>
+              <Link href="/signup" className="lp-btn-light">
+                Start hiring <ArrowRight size={15} />
+              </Link>
+              <a href="#how-it-works" className="lp-btn-ghost-dark">
+                See how it works
+              </a>
+              {demoAvailable && onEnterDemo && (
+                <button type="button" className="lp-btn-ghost-dark" onClick={onEnterDemo}>
+                  Explore demo workspace
+                </button>
+              )}
+            </div>
+
+            <div className="lp-trust-strip">
+              <span className="lp-trust-item">
+                <CheckCircle2 size={14} /> Resume + JD + live code
+              </span>
+              <span className="lp-trust-item">
+                <CheckCircle2 size={14} /> Evidence-based report
+              </span>
+              <span className="lp-trust-item">
+                <CheckCircle2 size={14} /> Human final decision
+              </span>
+            </div>
+
+            {/* Dominant Visual: Realistic BrieflyPicked Interview Room Preview */}
+            <div className="lp-hero-stage" aria-label="BrieflyPicked Interview Room preview">
+              <div className="lp-float-card lp-float-1">
+                <CheckCircle2 size={16} color="#0B2A4A" />
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 700 }}>Resume claim verified</div>
+                  <div className="muted text-xs">O(n) hash-map optimization demonstrated</div>
+                </div>
+              </div>
+
+              <div className="lp-float-card lp-float-2">
+                <FileCheck2 size={16} color="#0B2A4A" />
+                <div>
+                  <div className="mono" style={{ fontSize: 13, fontWeight: 700 }}>
+                    Logic score 8.4/10
+                  </div>
+                  <div className="muted text-xs">High confidence · Human decision pending</div>
+                </div>
+              </div>
+
+              <div className="lp-float-card lp-float-3">
+                <Code2 size={16} color="#0B2A4A" />
+                <div>
+                  <div className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
+                    4/4 tests passed
+                  </div>
+                  <div className="muted text-xs">Edge cases &amp; duplicate keys covered</div>
+                </div>
+              </div>
+
+              <div className="lp-preview-window">
+                <div className="lp-preview-topbar">
+                  <div className="row" style={{ gap: 10 }}>
+                    <span className="badge solid">Interview Room</span>
+                    <strong style={{ fontSize: 13.5 }}>Aarav Kapoor</strong>
+                    <span className="muted text-xs">Senior Frontend Engineer · Northstar Labs</span>
+                  </div>
+                  <div className="row" style={{ gap: 8 }}>
+                    <span className="badge mono">00:24:18</span>
+                    <span className="badge gold mono">Avg 8.4/10</span>
+                  </div>
+                </div>
+
+                <div className="lp-preview-grid">
+                  {/* Left: Candidate & JD */}
+                  <div className="lp-preview-col">
+                    <div className="eyebrow">Candidate &amp; resume claims</div>
+                    <div className="stack" style={{ gap: 6 }}>
+                      <span className="badge">Led React 19 migration</span>
+                      <span className="badge">Reduced checkout p99 by 42%</span>
+                      <span className="badge">Built TypeScript SDK</span>
+                    </div>
+                    <div className="divider" />
+                    <div className="eyebrow">Role requirements</div>
+                    <p className="muted text-xs" style={{ margin: 0 }}>
+                      Design predictable state flows, handle edge cases under load, and explain
+                      complexity trade-offs clearly.
+                    </p>
+                  </div>
+
+                  {/* Center: Code Editor & Test Results */}
+                  <div className="lp-preview-col">
+                    <div className="row" style={{ justifyContent: "space-between" }}>
+                      <strong style={{ fontSize: 13 }}>two-sum.js</strong>
+                      <span className="badge">JavaScript</span>
+                    </div>
+                    <pre className="lp-code-mock" aria-label="Sample code editor preview">
+{`function twoSum(nums, target) {
+  const seen = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    const need = target - nums[i];
+    if (seen.has(need)) return [seen.get(need), i];
+    seen.set(nums[i], i);
+  }
+  return [];
+}`}
+                    </pre>
+                    <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                      <span className="text-xs muted">Sample test suite</span>
+                      <span className="badge solid mono">4/4 PASS</span>
+                    </div>
+                  </div>
+
+                  {/* Right: Notes, Rubric & Logic Insight */}
+                  <div className="lp-preview-col">
+                    <div className="eyebrow">Interviewer notes</div>
+                    <p className="text-xs" style={{ margin: 0 }}>
+                      &ldquo;Candidate stated O(n) space/time trade-off upfront and walked through
+                      duplicate-value edge cases before running tests.&rdquo;
+                    </p>
+                    <div className="divider" />
+                    <div className="eyebrow">Rubric &amp; logic insight</div>
+                    <div className="stack" style={{ gap: 6 }}>
+                      <div className="row" style={{ justifyContent: "space-between" }}>
+                        <span className="text-xs">Problem understanding</span>
+                        <span className="mono text-xs" style={{ fontWeight: 700 }}>9/10</span>
+                      </div>
+                      <div className="row" style={{ justifyContent: "space-between" }}>
+                        <span className="text-xs">Correctness</span>
+                        <span className="mono text-xs" style={{ fontWeight: 700 }}>9/10</span>
+                      </div>
+                      <div className="row" style={{ justifyContent: "space-between" }}>
+                        <span className="text-xs">Communication</span>
+                        <span className="mono text-xs" style={{ fontWeight: 700 }}>8/10</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mobile simplified insight strip */}
+              <div className="lp-float-mobile-row">
+                <div className="card" style={{ padding: 12 }}>
+                  <div className="text-xs" style={{ fontWeight: 700 }}>Resume claim verified</div>
+                </div>
+                <div className="card" style={{ padding: 12 }}>
+                  <div className="text-xs mono" style={{ fontWeight: 700 }}>Logic score 8.4/10</div>
+                </div>
+                <div className="card" style={{ padding: 12 }}>
+                  <div className="text-xs mono" style={{ fontWeight: 700 }}>4/4 tests passed</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Interactive Product Story */}
+        <section id="product-story" className="lp-sec">
+          <div className="lp-container">
+            <div className="lp-sec-head">
+              <div className="eyebrow">Product tour</div>
+              <h2 className="lp-sec-title">One system from candidate intake to signed offer</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Switch between the core views to see how BrieflyPicked keeps context, code, and
+                human decisions connected.
+              </p>
+            </div>
+
+            <div className="lp-tabs" role="tablist" aria-label="Product showcase">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "interview"}
+                className={`lp-tab ${activeTab === "interview" ? "active" : ""}`}
+                onClick={() => setActiveTab("interview")}
+              >
+                Interview Room
               </button>
-            )}
-          </div>
-        </section>
-
-        <section id="how-it-works" className="landing-section">
-          <div className="eyebrow">How it works</div>
-          <h2 className="landing-h2">One calm workflow from role to offer</h2>
-          <div className="grid grid-3" style={{ marginTop: 16 }}>
-            <article className="card stack">
-              <Users size={18} color="#5A1020" />
-              <h3>1. Structured pipeline</h3>
-              <p className="muted text-sm">
-                Organize roles, job descriptions, and candidates with private resume storage and
-                clear stage progression.
-              </p>
-            </article>
-            <article className="card stack">
-              <Code2 size={18} color="#5A1020" />
-              <h3>2. Focused interview room</h3>
-              <p className="muted text-sm">
-                Review resume claims alongside the live code editor, automated test results,
-                interviewer notes, and rubric scores.
-              </p>
-            </article>
-            <article className="card stack">
-              <FileCheck2 size={18} color="#5A1020" />
-              <h3>3. Evidence-based reports</h3>
-              <p className="muted text-sm">
-                Generate reproducible evaluation summaries tied to real test results and notes,
-                then record an explicit human decision.
-              </p>
-            </article>
-          </div>
-        </section>
-
-        <section id="use-cases" className="landing-section">
-          <div className="eyebrow">Built for agencies &amp; hiring teams</div>
-          <h2 className="landing-h2">Two workspace modes, strict isolation</h2>
-          <div className="grid grid-2" style={{ marginTop: 16 }}>
-            <article className="card stack">
-              <h3>Recruitment agencies</h3>
-              <p className="muted text-sm">
-                Manage multiple hiring clients in one workspace while scoping client-viewer access
-                strictly to their own roles, candidates, and shared reports.
-              </p>
-            </article>
-            <article className="card stack">
-              <h3>In-house engineering teams</h3>
-              <p className="muted text-sm">
-                Run direct hiring pipelines with role-based permissions for owners, admins,
-                recruiters, and interviewers — plus clean offer tracking.
-              </p>
-            </article>
-          </div>
-        </section>
-
-        <section className="landing-section">
-          <div className="card stack">
-            <div className="row" style={{ gap: 8 }}>
-              <ShieldCheck size={18} color="#5A1020" />
-              <h2>Privacy &amp; human control by default</h2>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "report"}
+                className={`lp-tab ${activeTab === "report" ? "active" : ""}`}
+                onClick={() => setActiveTab("report")}
+              >
+                Evidence Report
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "pipeline"}
+                className={`lp-tab ${activeTab === "pipeline" ? "active" : ""}`}
+                onClick={() => setActiveTab("pipeline")}
+              >
+                Pipeline
+              </button>
             </div>
+
+            <div className="lp-story-card" role="tabpanel">
+              {activeTab === "interview" && (
+                <>
+                  <div className="stack">
+                    <div className="eyebrow">Interview Room</div>
+                    <h3>Every signal in one focused room</h3>
+                    <p className="muted text-sm">
+                      Interviewers see the candidate&apos;s resume claims and role JD right beside
+                      live code, test runs, rubric sliders, and autosaved notes — no tab juggling.
+                    </p>
+                  </div>
+                  <div className="card stack">
+                    <div className="row" style={{ justifyContent: "space-between" }}>
+                      <strong>Session status: In progress</strong>
+                      <span className="badge mono">Saved</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Consent &amp; AI policy</span>
+                      <span className="badge solid">Recorded</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Sample test suite</span>
+                      <span className="badge mono">4/4 PASS</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Rubric average</span>
+                      <span className="badge mono">8.4/10</span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {activeTab === "report" && (
+                <>
+                  <div className="stack">
+                    <div className="eyebrow">Evidence Report</div>
+                    <h3>Scores backed by real test &amp; note evidence</h3>
+                    <p className="muted text-sm">
+                      Every dimension carries observed evidence, confidence level, and resume-claim
+                      verification. Failed tests automatically cap correctness and flag risks.
+                    </p>
+                  </div>
+                  <div className="card stack">
+                    <div className="row" style={{ justifyContent: "space-between" }}>
+                      <strong>Aarav Kapoor — Senior Frontend</strong>
+                      <span className="badge solid mono">8.4/10</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Led React 19 migration</span>
+                      <span className="badge solid">Evidenced</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm">Human final decision</span>
+                      <span className="badge">Advance / Hold / Reject</span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {activeTab === "pipeline" && (
+                <>
+                  <div className="stack">
+                    <div className="eyebrow">Pipeline</div>
+                    <h3>Clear stage tracking for agencies &amp; teams</h3>
+                    <p className="muted text-sm">
+                      Filter by stage, search candidates or roles, upload private resumes, and
+                      generate unique guest interview links in one click.
+                    </p>
+                  </div>
+                  <div className="card stack">
+                    <div className="hairline-row">
+                      <span className="text-sm"><strong>Aarav Kapoor</strong> · Frontend</span>
+                      <span className="badge solid">Technical</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm"><strong>Meera Nair</strong> · Backend</span>
+                      <span className="badge">Report Ready</span>
+                    </div>
+                    <div className="hairline-row">
+                      <span className="text-sm"><strong>Kabir Rao</strong> · Full-Stack</span>
+                      <span className="badge">Offer</span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Problem-to-Solution Section */}
+        <section className="lp-sec-tinted">
+          <div className="lp-container">
+            <div className="lp-sec-head">
+              <div className="eyebrow">Why teams switch</div>
+              <h2 className="lp-sec-title">Replace scattered tools with one evidence trail</h2>
+            </div>
+
+            <div className="lp-compare-grid">
+              <div className="lp-compare-old stack">
+                <div className="eyebrow">Fragmented hiring</div>
+                <h3>Disconnected signals, subjective calls</h3>
+                <div className="hairline-row">
+                  <span className="text-sm">Resumes buried in email threads and folders</span>
+                </div>
+                <div className="hairline-row">
+                  <span className="text-sm">Coding links separate from role requirements</span>
+                </div>
+                <div className="hairline-row">
+                  <span className="text-sm">Notes lost in docs with no structured rubric</span>
+                </div>
+                <div className="hairline-row">
+                  <span className="text-sm">Hiring managers guessing without test evidence</span>
+                </div>
+              </div>
+
+              <div className="lp-compare-new stack">
+                <div className="eyebrow" style={{ color: "rgba(255,255,255,0.72)" }}>
+                  BrieflyPicked flow
+                </div>
+                <h3>One room, one report, one clear decision</h3>
+                <div className="hairline-row" style={{ borderColor: "rgba(255,255,255,0.14)" }}>
+                  <span className="text-sm">Private resume &amp; claims pinned inside the room</span>
+                </div>
+                <div className="hairline-row" style={{ borderColor: "rgba(255,255,255,0.14)" }}>
+                  <span className="text-sm">Code snapshot &amp; test pass/fail saved to session</span>
+                </div>
+                <div className="hairline-row" style={{ borderColor: "rgba(255,255,255,0.14)" }}>
+                  <span className="text-sm">Evidence-grounded report with red-flag checks</span>
+                </div>
+                <div className="hairline-row" style={{ borderColor: "rgba(255,255,255,0.14)" }}>
+                  <span className="text-sm">Shareable client report &amp; audited human decision</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. How It Works — 4 Visual Steps */}
+        <section id="how-it-works" className="lp-sec">
+          <div className="lp-container">
+            <div className="lp-sec-head">
+              <div className="eyebrow">How it works</div>
+              <h2 className="lp-sec-title">Four steps from intake to offer</h2>
+            </div>
+
+            <div className="lp-steps-grid">
+              <article className="lp-step-card">
+                <span className="lp-step-num">1</span>
+                <h3>Add candidate and resume</h3>
+                <p className="muted text-sm" style={{ margin: 0 }}>
+                  Attach the candidate to a role, upload their private resume, and capture key
+                  resume claims to verify.
+                </p>
+                <div className="badge">Signed-URL private storage</div>
+              </article>
+
+              <article className="lp-step-card">
+                <span className="lp-step-num">2</span>
+                <h3>Run the technical round</h3>
+                <p className="muted text-sm" style={{ margin: 0 }}>
+                  Send a unique expiring guest link. Candidate confirms consent and solves coding
+                  tests alongside your notes.
+                </p>
+                <div className="badge">Autosaved session snapshot</div>
+              </article>
+
+              <article className="lp-step-card">
+                <span className="lp-step-num">3</span>
+                <h3>Review the evidence report</h3>
+                <p className="muted text-sm" style={{ margin: 0 }}>
+                  Inspect dimension scores, test pass rates, red flags, and claim verification —
+                  never an opaque black box.
+                </p>
+                <div className="badge">Reproducible prompt &amp; rubric</div>
+              </article>
+
+              <article className="lp-step-card">
+                <span className="lp-step-num">4</span>
+                <h3>Decide and send the offer</h3>
+                <p className="muted text-sm" style={{ margin: 0 }}>
+                  Confirm Advance, Hold, or Reject, share the report with clients, and track the
+                  offer status cleanly.
+                </p>
+                <div className="badge">Audited human decision</div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. Evidence Report Showcase */}
+        <section className="lp-sec-tinted">
+          <div className="lp-container">
+            <div className="lp-sec-head">
+              <div className="eyebrow">Evidence Report</div>
+              <h2 className="lp-sec-title">Built for hiring managers who read the proof</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                AI assists with structuring evidence and follow-ups, but a human always makes the
+                final Advance, Hold, or Reject decision.
+              </p>
+            </div>
+
+            <div className="card report-doc stack">
+              <div className="row wrap" style={{ alignItems: "flex-start" }}>
+                <div style={{ maxWidth: 620 }}>
+                  <div className="eyebrow">Technical evaluation · Reproducible</div>
+                  <h3 style={{ fontSize: 20, marginTop: 4 }}>
+                    Ananya Verma — Staff Backend Engineer
+                  </h3>
+                  <p className="muted text-sm" style={{ marginTop: 6 }}>
+                    4/4 sample tests passed. Clear time/space complexity explanation and edge-case
+                    handling observed in the live session.
+                  </p>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <div className="report-score">8.4/10</div>
+                  <span className="badge solid">High confidence</span>
+                </div>
+              </div>
+
+              <div className="divider" />
+
+              <div className="grid grid-3">
+                <div>
+                  <h3>Dimension evidence</h3>
+                  <ul>
+                    <li>Logic &amp; approach: 9/10 (hash-map O(n))</li>
+                    <li>Correctness: 9/10 (4/4 tests passed)</li>
+                    <li>Edge cases: 8/10 (duplicate keys handled)</li>
+                    <li>Communication: 8/10 (explained trade-offs)</li>
+                  </ul>
+                </div>
+                <div>
+                  <h3>Strengths &amp; gaps</h3>
+                  <ul>
+                    <li>Strength: Structured problem decomposition</li>
+                    <li>Gap: Probe distributed caching trade-offs</li>
+                    <li>Red flags: None detected</li>
+                  </ul>
+                </div>
+                <div>
+                  <h3>Follow-up questions</h3>
+                  <ul>
+                    <li>How would you adapt this for streaming input?</li>
+                    <li>Walk through memory bounds at 10M keys.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div className="divider" />
+
+              <div className="row wrap" style={{ justifyContent: "space-between" }}>
+                <span className="text-sm">
+                  <strong>Human decision required:</strong> AI never auto-rejects or moves stages.
+                </span>
+                <div className="row" style={{ gap: 8 }}>
+                  <span className="badge solid">Advance</span>
+                  <span className="badge">Hold</span>
+                  <span className="badge">Reject</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 7. Audience Section — Agencies & Companies */}
+        <section className="lp-sec">
+          <div className="lp-container">
+            <div className="lp-sec-head">
+              <div className="eyebrow">Who it&apos;s for</div>
+              <h2 className="lp-sec-title">Tailored for agencies and in-house teams</h2>
+            </div>
+
+            <div className="grid grid-2">
+              <article id="for-agencies" className="card stack" style={{ padding: 28 }}>
+                <Users size={20} color="#0B2A4A" />
+                <h3>For hiring agencies</h3>
+                <p className="muted text-sm">
+                  Run structured technical rounds for every client without sharing cross-client data.
+                </p>
+                <div className="hairline-row">
+                  <span className="text-sm">Dedicated client layer with scoped viewer access</span>
+                </div>
+                <div className="hairline-row">
+                  <span className="text-sm">Shareable, revocable single-report client links</span>
+                </div>
+                <div className="hairline-row">
+                  <span className="text-sm">Consistent technical signal for faster client sign-off</span>
+                </div>
+              </article>
+
+              <article id="for-companies" className="card stack" style={{ padding: 28 }}>
+                <Building2 size={20} color="#0B2A4A" />
+                <h3>For startups &amp; companies</h3>
+                <p className="muted text-sm">
+                  Give every interviewer a clean, repeatable rubric and move strong candidates fast.
+                </p>
+                <div className="hairline-row">
+                  <span className="text-sm">Direct hiring pipeline without agency overhead</span>
+                </div>
+                <div className="hairline-row">
+                  <span className="text-sm">Less resume bias via verified coding evidence</span>
+                </div>
+                <div className="hairline-row">
+                  <span className="text-sm">Audited human decisions &amp; clean offer tracking</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* 8. Trust and Privacy */}
+        <section className="lp-sec-tinted">
+          <div className="lp-container">
+            <div className="lp-sec-head">
+              <div className="eyebrow">Trust &amp; privacy</div>
+              <h2 className="lp-sec-title">Built for candidate respect and workspace security</h2>
+            </div>
+
             <div className="grid grid-3">
-              <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-                <CheckCircle2 size={16} color="#B8893B" />
-                <span className="text-sm">
-                  Private resumes accessible only via short-lived signed URLs for workspace members.
-                </span>
-              </div>
-              <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-                <CheckCircle2 size={16} color="#B8893B" />
-                <span className="text-sm">
-                  Expiring, revocable guest interview and report links with hashed tokens.
-                </span>
-              </div>
-              <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-                <CheckCircle2 size={16} color="#B8893B" />
-                <span className="text-sm">
-                  Recording stays off until explicit candidate consent; humans always make the final
-                  hiring call.
-                </span>
-              </div>
+              {[
+                { title: "Candidate consent", desc: "Explicit identity, consent, and AI-policy acknowledgement before starting; recording stays off unless consented." },
+                { title: "Private resume storage", desc: "Resumes live in a private storage bucket and open only via short-lived server-signed URLs." },
+                { title: "Expiring & revocable links", desc: "Guest interview and report-share tokens are hashed server-side and can be revoked immediately." },
+                { title: "Workspace isolation", desc: "Row-level security ensures no workspace or client viewer can ever query another team's records." },
+                { title: "Human final decision", desc: "Owners, recruiters, and hiring managers confirm every Advance, Hold, or Reject outcome." },
+                { title: "No AI-only rejection", desc: "Reports organize evidence and test results; AI never auto-rejects or mutates pipeline stages." },
+              ].map((item) => (
+                <div className="card stack" key={item.title}>
+                  <div className="row" style={{ gap: 8 }}>
+                    {item.title === "Candidate consent" ? (
+                      <UserCheck size={16} color="#0B2A4A" />
+                    ) : item.title === "Private resume storage" ? (
+                      <Lock size={16} color="#0B2A4A" />
+                    ) : (
+                      <ShieldCheck size={16} color="#0B2A4A" />
+                    )}
+                    <h3>{item.title}</h3>
+                  </div>
+                  <p className="muted text-sm" style={{ margin: 0 }}>
+                    {item.desc}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
-        <section id="faq" className="landing-section">
-          <div className="eyebrow">FAQ</div>
-          <h2 className="landing-h2">Common questions</h2>
-          <div className="stack" style={{ marginTop: 16 }}>
-            <div className="card stack">
-              <h3>Do candidates need an account to join an interview?</h3>
-              <p className="muted text-sm">
-                No. Candidates join via a unique, expiring guest link after confirming their identity,
-                consent, and AI-assistance policy.
-              </p>
+        {/* 9. FAQ, Final CTA & Footer */}
+        <section id="faq" className="lp-sec">
+          <div className="lp-container">
+            <div className="lp-sec-head">
+              <div className="eyebrow">FAQ</div>
+              <h2 className="lp-sec-title">Questions teams ask first</h2>
             </div>
-            <div className="card stack">
-              <h3>Can the AI auto-reject a candidate?</h3>
-              <p className="muted text-sm">
-                Never. Reports summarize session evidence and test results, and an authenticated team
-                member must explicitly confirm Advance, Hold, or Reject.
+
+            <div className="stack" style={{ gap: 12, maxWidth: 820 }}>
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div className="lp-faq-item" key={item.q}>
+                    <button
+                      type="button"
+                      className="lp-faq-trigger"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    >
+                      <span>{item.q}</span>
+                      <ChevronDown
+                        size={16}
+                        style={{
+                          transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+                          transition: "transform 160ms ease",
+                        }}
+                      />
+                    </button>
+                    {isOpen && <div className="lp-faq-body">{item.a}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-sec" style={{ paddingTop: 0 }}>
+          <div className="lp-container">
+            <div className="lp-final-cta">
+              <div className="lp-eyebrow-pill">Ready to hire on evidence</div>
+              <h2>Run your next technical interview in one focused room.</h2>
+              <p className="lp-hero-sub" style={{ fontSize: 15 }}>
+                Create an agency or company workspace in under two minutes.
               </p>
+              <Link href="/signup" className="lp-btn-light">
+                Start hiring <ArrowRight size={15} />
+              </Link>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="landing-footer">
-        <div className="landing-footer-inner">
-          <span className="muted text-xs">BrieflyPicked · Structured Technical Hiring</span>
-          <div className="row" style={{ gap: 16 }}>
-            <Link href="/login" className="muted text-xs">
-              Sign in
-            </Link>
-            <Link href="/signup" className="muted text-xs">
-              Create account
-            </Link>
+      <footer className="lp-footer">
+        <div className="lp-container">
+          <div className="lp-footer-grid">
+            <div className="stack" style={{ gap: 10 }}>
+              <strong style={{ color: "#FFFFFF", fontSize: 16 }}>brieflypicked</strong>
+              <p style={{ margin: 0, fontSize: 13, maxWidth: 280 }}>
+                Evidence-based technical hiring for agencies and engineering teams.
+              </p>
+            </div>
+            <div>
+              <h4>Product</h4>
+              <a href="#product-story">Interview Room</a>
+              <a href="#product-story">Evidence Reports</a>
+              <a href="#how-it-works">How it works</a>
+            </div>
+            <div>
+              <h4>Teams</h4>
+              <a href="#for-agencies">For Agencies</a>
+              <a href="#for-companies">For Companies</a>
+              <a href="#faq">FAQ</a>
+            </div>
+            <div>
+              <h4>Legal &amp; Access</h4>
+              <Link href="/login">Login</Link>
+              <Link href="/signup">Get started</Link>
+              <a href="#faq">Privacy &amp; Consent</a>
+              <a href="mailto:hello@brieflypicked.com">Contact</a>
+            </div>
           </div>
         </div>
       </footer>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Logo } from "@/components/Logo";
+import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { getSupabaseBrowserClient, isDemoMode } from "@/lib/providers/supabase";
 
 export default function LoginPage() {
@@ -53,64 +53,57 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="public-shell" style={{ maxWidth: 440, paddingTop: 64 }}>
-      <div className="stack" style={{ gap: 24 }}>
-        <div className="stack" style={{ gap: 8 }}>
-          <Logo />
-          <h1 style={{ fontSize: 22, marginTop: 8 }}>Sign in to BrieflyPicked</h1>
-          <p className="muted text-sm">
-            Access your hiring pipeline, technical interview room, and evidence reports.
-          </p>
+    <AuthSplitLayout
+      title="Sign in to BrieflyPicked"
+      subtitle="Access your hiring pipeline, technical interview room, and evidence reports."
+    >
+      <form className="card stack" onSubmit={handleSubmit}>
+        {error && (
+          <div className="notice" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="field">
+          <label htmlFor="login-email">Email</label>
+          <input
+            id="login-email"
+            className="input"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+          />
         </div>
 
-        <form className="card stack" onSubmit={handleSubmit}>
-          {error && (
-            <div className="notice" role="alert">
-              {error}
-            </div>
-          )}
-
-          <div className="field">
-            <label htmlFor="login-email">Email</label>
-            <input
-              id="login-email"
-              className="input"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
-            />
+        <div className="field">
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+            <label htmlFor="login-password">Password</label>
+            <Link href="/reset-password" className="text-xs muted">
+              Forgot password?
+            </Link>
           </div>
+          <input
+            id="login-password"
+            className="input"
+            type="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
 
-          <div className="field">
-            <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-              <label htmlFor="login-password">Password</label>
-              <Link href="/reset-password" className="text-xs muted">
-                Forgot password?
-              </Link>
-            </div>
-            <input
-              id="login-password"
-              className="input"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
+        <button type="submit" className="btn" disabled={loading}>
+          {loading ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
 
-          <button type="submit" className="btn" disabled={loading}>
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-
-        <p className="muted text-sm" style={{ textAlign: "center" }}>
-          New to BrieflyPicked? <Link href="/signup">Create an account</Link>
-        </p>
-      </div>
-    </main>
+      <p className="muted text-sm" style={{ textAlign: "center" }}>
+        New to BrieflyPicked? <Link href="/signup">Create an account</Link>
+      </p>
+    </AuthSplitLayout>
   );
 }
