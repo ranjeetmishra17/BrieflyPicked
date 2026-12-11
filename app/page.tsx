@@ -1,0 +1,2621 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  Building2,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronsUpDown,
+  ClipboardList,
+  FileCheck2,
+  LayoutDashboard,
+  LogOut,
+  Play,
+  Plus,
+  RotateCcw,
+  Search,
+  Share2,
+  Video,
+} from "lucide-react";
+import { CodeEditor } from "@/components/CodeEditor";
+import { Logo } from "@/components/Logo";
+import { demoState, starterCode } from "@/lib/demo-data";
+import { runTwoSumTests } from "@/lib/code-runner";
+import { averageRubric, generateDemoReport } from "@/lib/report";
+import { providerStatus } from "@/lib/providers";
+import { getSupabaseBrowserClient, isDemoMode } from "@/lib/providers/supabase";
+import type {
+  Candidate,
+  Decision,
+  DemoState,
+  InterviewSession,
+  OfferStatus,
+  Role,
+  Rubric,
+  SessionStatus,
+  Stage,
+  TestResult,
+  WorkspaceType,
+} from "@/lib/types";
+
+type Section = "Pipeline" | "Interview" | "Reports" | "Offers" | "Workspace";
+
+const sections: { name: Section; icon: typeof LayoutDashboard }[] = [
+  { name: "Pipeline", icon: LayoutDashboard },
+  { name: "Interview", icon: Video },
+  { name: "Reports", icon: ClipboardList },
+  { name: "Offers", icon: FileCheck2 },
+  { name: "Workspace", icon: Building2 },
+];
+
+const stages: Stage[] = ["Applied", "Screening", "Technical", "Report Ready", "Offer", "Rejected"];
+
+const rubricLabels: [keyof Rubric, string][] = [
+  ["problem", "Problem understanding"],
+  ["approach", "Approach"],
+  ["correctness", "Correctness"],
+  ["edgeCases", "Edge cases"],
+  ["complexity", "Complexity"],
+  ["codeQuality", "Code quality"],
+  ["communication", "Communication"],
+];
+
+function initials(name: string) {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+function nextStepForStage(stage: Stage): { label: string; nextStage?: Stage; goTo?: Section } {
+  if (stage === "Applied") return { label: "Screen", nextStage: "Screening" };
+  if (stage === "Screening") return { label: "Invite to round", nextStage: "Technical" };
+  if (stage === "Technical") return { label: "Open room", goTo: "Interview" };
+  if (stage === "Report Ready") return { label: "Review report", goTo: "Reports" };
+  if (stage === "Offer") return { label: "View offer", goTo: "Offers" };
+  return { label: "Reopen", nextStage: "Applied" };
+}
+
+type LiveWorkspace = {
+  id: string;
+  name: string;
+  type: WorkspaceType;
+  role: string;
+  clientId: string | null;
+};
+
+type LiveMember = {
+  userId: string;
+  role: string;
+  clientId: string | null;
+  email: string;
+  fullName: string;
+};
+
+type LiveInvite = {
+  id: string;
+  email: string;
+  role: string;
+  expires_at: string;
+  accepted_at: string | null;
+};
+
+const emptyLiveState: DemoState = {
+  workspace: { id: "", name: "Loading workspace...", type: "company" },
+  clients: [],
+  roles: [],
+  candidates: [],
+  reports: [],
+  offers: [],
+};
+
+export default function Home() {
+  const router = useRouter();
+  const [section, setSection] = useState<Section>("Pipeline");
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [liveMode, setLiveMode] = useState(() => !isDemoMode());
+  const [loadingData, setLoadingData] = useState(() => !isDemoMode());
+  const [liveWorkspaces, setLiveWorkspaces] = useState<LiveWorkspace[]>([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
+  const [members, setMembers] = useState<LiveMember[]>([]);
+  const [invites, setInvites] = useState<LiveInvite[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("recruiter");
+  const [generatedInviteUrl, setGeneratedInviteUrl] = useState("");
+  const [guestLinkInfo, setGuestLinkInfo] = useState<{ sessionId: string; url: string } | null>(null);
+  const [shareLinkInfo, setShareLinkInfo] = useState<{ shareId: string; url: string } | null>(null);
+  const [state, setState] = useState<DemoState>(() => (isDemoMode() ? demoState : emptyLiveState));
+  const [candidateId, setCandidateId] = useState(() =>
+    isDemoMode() ? demoState.candidates[0].id : ""
+  );
+  const [expandedCandidateId, setExpandedCandidateId] = useState<string | null>(null);
+  const [pipelineTab, setPipelineTab] = useState<"candidates" | "roles">("candidates");
+  const [showAddCandidate, setShowAddCandidate] = useState(false);
+  const [showAddOffer, setShowAddOffer] = useState(false);
+  const [activeReportId, setActiveReportId] = useState(() =>
+    isDemoMode() ? demoState.reports[0]?.id ?? "" : ""
+  );
+  const [stageFilter, setStageFilter] = useState<Stage | "All">("All");
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [code, setCode] = useState(starterCode);
+  const [tests, setTests] = useState<TestResult[]>([]);
+  const [notes, setNotes] = useState(
+    "Explained the hash-map approach before coding and handled follow-up questions clearly."
+  );
+  const [rubric, setRubric] = useState<Rubric>(demoState.reports[0].rubric);
+  const [sessions, setSessions] = useState<InterviewSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [sessionSaveState, setSessionSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [sessionSaveError, setSessionSaveError] = useState("");
+  const [videoInfo, setVideoInfo] = useState<{
+    configured: boolean;
+    roomName: string;
+    recordingActive: boolean;
+    setupHint?: string;
+  } | null>(null);
+  const [executionNote, setExecutionNote] = useState("");
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSessionPatchRef = useRef<{
+    notes?: string;
+    rubric?: Rubric;
+    codeSnapshot?: string;
+    testResults?: TestResult[];
+    status?: SessionStatus;
+  }>({});
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [newClient, setNewClient] = useState("");
+  const [newRole, setNewRole] = useState(() => ({
+    title: "",
+    jd: "",
+    clientId: isDemoMode() ? demoState.clients[0]?.id ?? "" : "",
+  }));
+  const [newCandidate, setNewCandidate] = useState(() => ({
+    name: "",
+    email: "",
+    roleId: isDemoMode() ? demoState.roles[0].id : "",
+    claims: "",
+  }));
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [newOffer, setNewOffer] = useState(() => ({
+    candidateId: isDemoMode() ? demoState.candidates[0].id : "",
+    compensation: "",
+  }));
+
+  useEffect(() => {
+    if (!isDemoMode()) return;
+    const saved =
+      window.localStorage.getItem("brieflypicked-demo-state") ??
+      window.localStorage.getItem("hirvanta-demo-state");
+    if (saved) {
+      try {
+        setState(JSON.parse(saved) as DemoState);
+      } catch {
+        /* keep seed */
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isDemoMode()) return;
+    window.localStorage.setItem("brieflypicked-demo-state", JSON.stringify(state));
+  }, [state]);
+
+  useEffect(() => {
+    if (isDemoMode()) return;
+    setLiveMode(true);
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    supabase.auth.getUser().then(({ data }) => {
+      setUserEmail(data.user?.email ?? null);
+    });
+
+    fetch("/api/workspaces")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { workspaces?: LiveWorkspace[] } | null) => {
+        if (!data?.workspaces) return;
+        if (data.workspaces.length === 0) {
+          router.push("/onboarding");
+          return;
+        }
+        setLiveWorkspaces(data.workspaces);
+        const first = data.workspaces[0];
+        setActiveWorkspaceId(first.id);
+        setState((current) => ({
+          ...current,
+          workspace: { id: first.id, name: first.name, type: first.type },
+        }));
+      });
+  }, [router]);
+
+  const applySessionToRoom = useCallback(
+    (session: InterviewSession | undefined, fallbackRubric?: Rubric) => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      pendingSessionPatchRef.current = {};
+      if (session) {
+        setActiveSessionId(session.id);
+        setCode(session.codeSnapshot || starterCode);
+        setNotes(session.notes);
+        setRubric(session.rubric);
+        setTests(session.testResults);
+      } else {
+        setActiveSessionId(null);
+        setCode(starterCode);
+        setNotes("");
+        setRubric(fallbackRubric ?? demoState.reports[0].rubric);
+        setTests([]);
+      }
+      setSessionSaveState("idle");
+      setSessionSaveError("");
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!liveMode || !activeWorkspaceId) return;
+    setLoadingData(true);
+    setError("");
+
+    fetch(`/api/workspaces/${activeWorkspaceId}/data`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error ?? "Failed to load workspace data.");
+        return data as DemoState & { sessions?: InterviewSession[] };
+      })
+      .then((data) => {
+        const nextSessions = data.sessions ?? [];
+        const firstCandId = data.candidates?.[0]?.id ?? "";
+        const firstRep = data.reports?.find((r) => r.candidateId === firstCandId);
+        const firstSession = nextSessions.find((s) => s.candidateId === firstCandId);
+
+        setState({
+          workspace: data.workspace,
+          clients: data.clients ?? [],
+          roles: data.roles ?? [],
+          candidates: data.candidates ?? [],
+          reports: data.reports ?? [],
+          offers: data.offers ?? [],
+        });
+        setSessions(nextSessions);
+        setCandidateId(firstCandId);
+        applySessionToRoom(firstSession, firstRep?.rubric);
+        setActiveReportId(data.reports?.[0]?.id ?? "");
+        setNewRole((prev) => ({ ...prev, clientId: data.clients?.[0]?.id ?? "" }));
+        setNewCandidate((prev) => ({ ...prev, roleId: data.roles?.[0]?.id ?? "" }));
+        setNewOffer((prev) => ({ ...prev, candidateId: firstCandId }));
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Failed to load workspace data.");
+      })
+      .finally(() => setLoadingData(false));
+
+    fetch(`/api/workspaces/${activeWorkspaceId}/members`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { members?: LiveMember[] } | null) => {
+        if (data?.members) setMembers(data.members);
+      });
+    fetch(`/api/workspaces/${activeWorkspaceId}/invites`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { invites?: LiveInvite[] } | null) => {
+        if (data?.invites) setInvites(data.invites);
+        else setInvites([]);
+      });
+  }, [liveMode, activeWorkspaceId, applySessionToRoom]);
+
+  const activeLiveWorkspace = liveWorkspaces.find((w) => w.id === activeWorkspaceId) ?? null;
+
+  function switchLiveWorkspace(ws: LiveWorkspace) {
+    setActiveWorkspaceId(ws.id);
+    setState((current) => ({
+      ...current,
+      workspace: { id: ws.id, name: ws.name, type: ws.type },
+    }));
+    setSwitcherOpen(false);
+    setGeneratedInviteUrl("");
+  }
+
+  async function sendTeamInvite() {
+    if (!activeWorkspaceId || !inviteEmail.trim()) {
+      setError("Enter an email address to invite.");
+      return;
+    }
+    setError("");
+    const res = await fetch(`/api/workspaces/${activeWorkspaceId}/invites`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      invite?: LiveInvite;
+      inviteUrl?: string;
+      emailStatus?: { ok: boolean; mode: string; error?: string };
+    };
+    if (!res.ok) {
+      setError(data.error ?? "Could not create invite.");
+      return;
+    }
+    if (data.invite) setInvites((prev) => [data.invite!, ...prev]);
+    if (data.inviteUrl) setGeneratedInviteUrl(`${window.location.origin}${data.inviteUrl}`);
+    setInviteEmail("");
+    if (data.emailStatus && !data.emailStatus.ok) {
+      setError(`Invite created, but email failed: ${data.emailStatus.error ?? "Delivery error"}`);
+    } else if (data.emailStatus?.mode === "log-only") {
+      setMessage("Invite created (email logged — provider not configured).");
+    } else {
+      setMessage("Invite created.");
+    }
+  }
+
+  async function updateMemberRole(targetUserId: string, role: string) {
+    if (!activeWorkspaceId) return;
+    setError("");
+    const res = await fetch(`/api/workspaces/${activeWorkspaceId}/members`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: targetUserId, role }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setError(data.error ?? "Could not update role.");
+      return;
+    }
+    setMembers((prev) => prev.map((m) => (m.userId === targetUserId ? { ...m, role } : m)));
+    setMessage("Member role updated.");
+  }
+
+  async function handleLogout() {
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    window.location.assign("/login");
+  }
+
+  const candidate = state.candidates.find((item) => item.id === candidateId) ?? state.candidates[0];
+  const role = state.roles.find((item) => item.id === candidate?.roleId) ?? state.roles[0];
+  const activeReport = state.reports.find((r) => r.id === activeReportId) ?? state.reports[0];
+  const activeSession =
+    sessions.find((s) => s.id === activeSessionId) ??
+    (candidate ? sessions.find((s) => s.candidateId === candidate.id) : undefined);
+  const isSessionCompleted = activeSession?.status === "completed";
+
+  const filteredCandidates = useMemo(() => {
+    if (stageFilter === "All") return state.candidates;
+    return state.candidates.filter((item) => item.stage === stageFilter);
+  }, [stageFilter, state.candidates]);
+
+  const searchResults = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return [
+      ...state.candidates
+        .filter((item) => item.name.toLowerCase().includes(q) || item.email.toLowerCase().includes(q))
+        .map((item) => ({
+          id: `cand-${item.id}`,
+          label: item.name,
+          detail: `Candidate · ${item.stage}`,
+          section: "Pipeline" as Section,
+          candidateId: item.id,
+        })),
+      ...state.roles
+        .filter((item) => item.title.toLowerCase().includes(q))
+        .map((item) => ({
+          id: `role-${item.id}`,
+          label: item.title,
+          detail: `Role · ${item.level}`,
+          section: "Pipeline" as Section,
+          candidateId: undefined,
+        })),
+      ...state.clients
+        .filter((item) => item.name.toLowerCase().includes(q))
+        .map((item) => ({
+          id: `client-${item.id}`,
+          label: item.name,
+          detail: "Client",
+          section: "Workspace" as Section,
+          candidateId: undefined,
+        })),
+    ].slice(0, 6);
+  }, [query, state]);
+
+  const rubricAverage = useMemo(() => averageRubric(rubric).toFixed(1), [rubric]);
+
+  function selectCandidate(id: string) {
+    setCandidateId(id);
+    const existingReport = state.reports.find((rep) => rep.candidateId === id);
+    if (liveMode) {
+      const candSession = sessions.find((s) => s.candidateId === id);
+      applySessionToRoom(candSession, existingReport?.rubric);
+      return;
+    }
+    if (existingReport) {
+      setRubric(existingReport.rubric);
+    }
+  }
+
+  const persistInterviewSession = useCallback(
+    async (patch: {
+      notes?: string;
+      rubric?: Rubric;
+      codeSnapshot?: string;
+      testResults?: TestResult[];
+      status?: SessionStatus;
+    }) => {
+      if (!liveMode || !activeWorkspaceId || !candidate) return;
+      setSessionSaveState("saving");
+      setSessionSaveError("");
+      try {
+        let sessionIdToUse = activeSession?.id ?? null;
+        if (!sessionIdToUse) {
+          const createRes = await fetch(`/api/workspaces/${activeWorkspaceId}/sessions`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              candidateId: candidate.id,
+              codeSnapshot: patch.codeSnapshot ?? code,
+              notes: patch.notes ?? notes,
+              rubric: patch.rubric ?? rubric,
+              testResults: patch.testResults ?? tests,
+            }),
+          });
+          const createData = (await createRes.json().catch(() => ({}))) as {
+            session?: InterviewSession;
+            error?: string;
+          };
+          if (!createRes.ok || !createData.session) {
+            throw new Error(createData.error ?? "Failed to create interview session.");
+          }
+          sessionIdToUse = createData.session.id;
+          setActiveSessionId(createData.session.id);
+          setSessions((prev) => [
+            createData.session!,
+            ...prev.filter((s) => s.id !== createData.session!.id),
+          ]);
+          if (!patch.status) {
+            pendingSessionPatchRef.current = {};
+            setSessionSaveState("saved");
+            return;
+          }
+        }
+
+        const res = await fetch(`/api/workspaces/${activeWorkspaceId}/sessions`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: sessionIdToUse, ...patch }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          session?: InterviewSession;
+          error?: string;
+        };
+        if (!res.ok || !data.session) {
+          throw new Error(data.error ?? "Failed to save interview session.");
+        }
+        pendingSessionPatchRef.current = {};
+        setActiveSessionId(data.session.id);
+        setSessions((prev) => [data.session!, ...prev.filter((s) => s.id !== data.session!.id)]);
+        setSessionSaveState("saved");
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Failed to save interview session.";
+        setSessionSaveState("error");
+        setSessionSaveError(msg);
+      }
+    },
+    [activeSession?.id, activeWorkspaceId, candidate, code, liveMode, notes, rubric, tests]
+  );
+
+  function scheduleSessionAutosave(patch: {
+    notes?: string;
+    rubric?: Rubric;
+    codeSnapshot?: string;
+    testResults?: TestResult[];
+  }) {
+    if (!liveMode || isSessionCompleted) return;
+    pendingSessionPatchRef.current = { ...pendingSessionPatchRef.current, ...patch };
+    setSessionSaveState("saving");
+    setSessionSaveError("");
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      const payload = pendingSessionPatchRef.current;
+      void persistInterviewSession(payload);
+    }, 600);
+  }
+
+  async function startNewSessionForCandidate() {
+    if (!liveMode || !activeWorkspaceId || !candidate) return;
+    setError("");
+    const res = await fetch(`/api/workspaces/${activeWorkspaceId}/sessions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ candidateId: candidate.id, forceNew: true }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      session?: InterviewSession;
+      error?: string;
+    };
+    if (!res.ok || !data.session) {
+      setError(data.error ?? "Failed to start new interview session.");
+      return;
+    }
+    setSessions((prev) => [data.session!, ...prev]);
+    applySessionToRoom(data.session);
+    setVideoInfo(null);
+    setMessage("New interview session started.");
+  }
+
+  async function requestInterviewerVideoJoin() {
+    if (!liveMode || !activeWorkspaceId || !activeSession?.id) {
+      setError("Create or start an interview session first.");
+      return;
+    }
+    setError("");
+    const res = await fetch(
+      `/api/workspaces/${activeWorkspaceId}/sessions/${activeSession.id}/video`,
+      { method: "POST" }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      configured?: boolean;
+      roomName?: string;
+      recordingActive?: boolean;
+      setupHint?: string;
+      error?: string;
+    };
+    if (!res.ok) {
+      setError(data.error ?? "Unable to initialize video room.");
+      return;
+    }
+    setVideoInfo({
+      configured: Boolean(data.configured),
+      roomName: data.roomName ?? `bp-session-${activeSession.id}`,
+      recordingActive: Boolean(data.recordingActive),
+      setupHint: data.setupHint,
+    });
+  }
+
+  async function runInterviewCodeTests() {
+    if (liveMode && isSessionCompleted) return;
+    setExecutionNote("");
+    if (liveMode && activeWorkspaceId && activeSession?.id) {
+      try {
+        const res = await fetch(
+          `/api/workspaces/${activeWorkspaceId}/sessions/${activeSession.id}/execute`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code, language: "javascript" }),
+          }
+        );
+        const data = (await res.json().catch(() => ({}))) as {
+          configured?: boolean;
+          tests?: TestResult[];
+          stderr?: string;
+          timedOut?: boolean;
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error ?? "Sandbox execution failed.");
+        }
+        if (data.configured && Array.isArray(data.tests)) {
+          setTests(data.tests);
+          setSessionSaveState("saved");
+          if (data.timedOut) setExecutionNote("Sandbox timeout");
+          else if (data.stderr) setExecutionNote(data.stderr);
+          return;
+        }
+        setExecutionNote("Demo runner (sandbox not configured)");
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Code execution failed.");
+      }
+    }
+    const nextTests = runTwoSumTests(code);
+    setTests(nextTests);
+    if (liveMode && !isSessionCompleted) {
+      void persistInterviewSession({ codeSnapshot: code, testResults: nextTests });
+    }
+  }
+
+  async function updateCandidate(id: string, patch: Partial<Candidate>) {
+    if (liveMode && activeWorkspaceId) {
+      setError("");
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/candidates`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...patch }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { candidate?: Candidate; error?: string };
+      if (!res.ok || !data.candidate) {
+        setError(data.error ?? "Failed to update candidate.");
+        return;
+      }
+      setState((current) => ({
+        ...current,
+        candidates: current.candidates.map((item) => (item.id === id ? data.candidate! : item)),
+      }));
+      return;
+    }
+
+    setState((current) => ({
+      ...current,
+      candidates: current.candidates.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+  }
+
+  function setWorkspaceType(type: WorkspaceType) {
+    setState((current) => ({ ...current, workspace: { ...current.workspace, type } }));
+    setSwitcherOpen(false);
+    setMessage(type === "agency" ? "Agency workspace enabled." : "Company workspace enabled.");
+  }
+
+  async function addClient() {
+    if (!newClient.trim()) {
+      setError("Enter a client name before adding.");
+      return;
+    }
+    setError("");
+    if (liveMode && activeWorkspaceId) {
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/clients`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newClient.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { client?: DemoState["clients"][number]; error?: string };
+      if (!res.ok || !data.client) {
+        setError(data.error ?? "Failed to add client.");
+        return;
+      }
+      setState((current) => ({ ...current, clients: [...current.clients, data.client!] }));
+      setNewClient("");
+      setMessage("Client added.");
+      return;
+    }
+
+    const client = {
+      id: `client-${Date.now()}`,
+      workspaceId: state.workspace.id,
+      name: newClient.trim(),
+      contactEmail: "",
+    };
+    setState((current) => ({ ...current, clients: [...current.clients, client] }));
+    setNewClient("");
+    setMessage("Client added.");
+  }
+
+  async function addRole() {
+    if (!newRole.title.trim() || !newRole.jd.trim()) {
+      setError("Provide both a role title and job description.");
+      return;
+    }
+    setError("");
+    if (liveMode && activeWorkspaceId) {
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/roles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newRole.title.trim(),
+          jd: newRole.jd.trim(),
+          clientId: state.workspace.type === "agency" ? newRole.clientId || undefined : undefined,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { role?: Role; error?: string };
+      if (!res.ok || !data.role) {
+        setError(data.error ?? "Failed to create role.");
+        return;
+      }
+      setState((current) => ({ ...current, roles: [...current.roles, data.role!] }));
+      setNewCandidate((prev) => ({ ...prev, roleId: prev.roleId || data.role!.id }));
+      setNewRole({ title: "", jd: "", clientId: state.clients[0]?.id ?? "" });
+      setMessage("Role created.");
+      return;
+    }
+
+    const roleToAdd: Role = {
+      id: `role-${Date.now()}`,
+      workspaceId: state.workspace.id,
+      clientId: state.workspace.type === "agency" ? newRole.clientId : undefined,
+      title: newRole.title.trim(),
+      level: "Mid-level",
+      jd: newRole.jd.trim(),
+      skills: ["JavaScript", "Problem solving"],
+    };
+    setState((current) => ({ ...current, roles: [...current.roles, roleToAdd] }));
+    setNewRole({ title: "", jd: "", clientId: state.clients[0]?.id ?? "" });
+    setMessage("Role created.");
+  }
+
+  async function addCandidate() {
+    const targetRoleId = newCandidate.roleId || state.roles[0]?.id;
+    if (!newCandidate.name.trim() || !newCandidate.email.trim() || !targetRoleId) {
+      setError("Provide candidate name, email, and role (create a role first if none exist).");
+      return;
+    }
+    setError("");
+    const claims = newCandidate.claims
+      .split(",")
+      .map((claim) => claim.trim())
+      .filter(Boolean);
+
+    if (liveMode && activeWorkspaceId) {
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/candidates`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newCandidate.name.trim(),
+          email: newCandidate.email.trim(),
+          roleId: targetRoleId,
+          resumeClaims: claims,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { candidate?: Candidate; error?: string };
+      if (!res.ok || !data.candidate) {
+        setError(data.error ?? "Failed to add candidate.");
+        return;
+      }
+      let savedCandidate = data.candidate;
+      if (resumeFile) {
+        const formData = new FormData();
+        formData.append("file", resumeFile);
+        const upRes = await fetch(
+          `/api/workspaces/${activeWorkspaceId}/candidates/${savedCandidate.id}/resume`,
+          { method: "POST", body: formData }
+        );
+        const upData = (await upRes.json().catch(() => ({}))) as {
+          resumePath?: string;
+          error?: string;
+        };
+        if (!upRes.ok) {
+          setError(upData.error ?? "Candidate created, but resume upload failed.");
+        } else if (upData.resumePath) {
+          savedCandidate = { ...savedCandidate, resumePath: upData.resumePath };
+        }
+      }
+
+      setState((current) => ({ ...current, candidates: [...current.candidates, savedCandidate] }));
+      setCandidateId(savedCandidate.id);
+      setNewOffer((prev) => ({ ...prev, candidateId: prev.candidateId || savedCandidate.id }));
+      setNewCandidate({ name: "", email: "", roleId: state.roles[0]?.id ?? "", claims: "" });
+      setResumeFile(null);
+      setShowAddCandidate(false);
+      setMessage("Candidate added.");
+      return;
+    }
+
+    const candidateToAdd: Candidate = {
+      id: `cand-${Date.now()}`,
+      workspaceId: state.workspace.id,
+      roleId: targetRoleId,
+      name: newCandidate.name.trim(),
+      email: newCandidate.email.trim(),
+      stage: "Applied",
+      consent: false,
+      resumeClaims: claims,
+    };
+    setState((current) => ({ ...current, candidates: [...current.candidates, candidateToAdd] }));
+    setCandidateId(candidateToAdd.id);
+    setNewCandidate({ name: "", email: "", roleId: state.roles[0]?.id ?? "", claims: "" });
+    setShowAddCandidate(false);
+    setMessage("Candidate added.");
+  }
+
+  async function uploadCandidateResume(targetCandidateId: string, file: File) {
+    if (!activeWorkspaceId) return;
+    setError("");
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await fetch(
+      `/api/workspaces/${activeWorkspaceId}/candidates/${targetCandidateId}/resume`,
+      { method: "POST", body: formData }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      resumePath?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.resumePath) {
+      setError(data.error ?? "Resume upload failed.");
+      return;
+    }
+    setState((current) => ({
+      ...current,
+      candidates: current.candidates.map((item) =>
+        item.id === targetCandidateId ? { ...item, resumePath: data.resumePath } : item
+      ),
+    }));
+    setMessage("Resume uploaded.");
+  }
+
+  async function createGuestInterviewLink() {
+    if (!activeWorkspaceId || !candidate) return;
+    setError("");
+    const res = await fetch(`/api/workspaces/${activeWorkspaceId}/interview-links`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ candidateId: candidate.id }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      link?: { id: string };
+      inviteUrl?: string;
+      emailStatus?: { ok: boolean; mode: string; error?: string };
+      error?: string;
+    };
+    if (!res.ok || !data.link || !data.inviteUrl) {
+      setError(data.error ?? "Failed to create candidate invite link.");
+      return;
+    }
+    setGuestLinkInfo({ sessionId: data.link.id, url: `${window.location.origin}${data.inviteUrl}` });
+    if (data.emailStatus && !data.emailStatus.ok) {
+      setError(`Invite link created, but email failed: ${data.emailStatus.error ?? "Delivery error"}`);
+    } else if (data.emailStatus?.mode === "log-only") {
+      setMessage("Candidate invite link created (email logged — provider not configured).");
+    } else {
+      setMessage("Candidate invite link created.");
+    }
+  }
+
+  async function revokeGuestInterviewLink() {
+    if (!activeWorkspaceId || !guestLinkInfo) return;
+    setError("");
+    const res = await fetch(`/api/workspaces/${activeWorkspaceId}/interview-links`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId: guestLinkInfo.sessionId }),
+    });
+    if (!res.ok) {
+      setError("Failed to revoke interview link.");
+      return;
+    }
+    setGuestLinkInfo(null);
+    setMessage("Candidate invite link revoked.");
+  }
+
+  async function createReportShareLink(reportId: string) {
+    if (!activeWorkspaceId) return;
+    setError("");
+    const res = await fetch(`/api/workspaces/${activeWorkspaceId}/report-shares`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reportId }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      share?: { id: string };
+      shareUrl?: string;
+      emailStatus?: { ok: boolean; mode: string; error?: string } | null;
+      error?: string;
+    };
+    if (!res.ok || !data.share || !data.shareUrl) {
+      setError(data.error ?? "Failed to create share link.");
+      return;
+    }
+    setShareLinkInfo({ shareId: data.share.id, url: `${window.location.origin}${data.shareUrl}` });
+    if (data.emailStatus && !data.emailStatus.ok) {
+      setError(`Share link created, but email failed: ${data.emailStatus.error ?? "Delivery error"}`);
+    } else {
+      setMessage("Shareable report link created.");
+    }
+  }
+
+  async function revokeReportShareLink() {
+    if (!activeWorkspaceId || !shareLinkInfo) return;
+    setError("");
+    const res = await fetch(`/api/workspaces/${activeWorkspaceId}/report-shares`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ shareId: shareLinkInfo.shareId }),
+    });
+    if (!res.ok) {
+      setError("Failed to revoke share link.");
+      return;
+    }
+    setShareLinkInfo(null);
+    setMessage("Report share link revoked.");
+  }
+
+  async function viewCandidateResume(targetCandidateId: string) {
+    if (!activeWorkspaceId) return;
+    setError("");
+    const res = await fetch(
+      `/api/workspaces/${activeWorkspaceId}/candidates/${targetCandidateId}/resume`
+    );
+    const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; error?: string };
+    if (!res.ok || !data.signedUrl) {
+      setError(data.error ?? "Unable to open resume.");
+      return;
+    }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  }
+
+  async function createReport() {
+    if (!candidate || !role) return;
+    if (liveMode && activeWorkspaceId) {
+      setError("");
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/reports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          candidateId: candidate.id,
+          sessionId: activeSession?.id,
+          rubric,
+          tests,
+          notes,
+          code,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        report?: DemoState["reports"][number];
+        error?: string;
+      };
+      if (!res.ok || !data.report) {
+        setError(data.error ?? "Failed to generate report.");
+        return;
+      }
+      if (activeSession?.id) {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === activeSession.id
+              ? { ...s, status: "completed", codeSnapshot: code, notes, rubric, testResults: tests }
+              : s
+          )
+        );
+      }
+      setState((current) => ({
+        ...current,
+        reports: [data.report!, ...current.reports],
+      }));
+      setActiveReportId(data.report.id);
+      setSection("Reports");
+      setMessage("Evidence report generated. Human decision is required.");
+      return;
+    }
+
+    const report = generateDemoReport({
+      workspaceId: state.workspace.id,
+      candidate,
+      role,
+      rubric,
+      tests,
+      notes,
+    });
+    setState((current) => ({
+      ...current,
+      reports: [report, ...current.reports],
+    }));
+    setActiveReportId(report.id);
+    setSection("Reports");
+    setMessage("Demo report generated. Human decision is required.");
+  }
+
+  async function decide(reportId: string, decision: Decision) {
+    if (liveMode && activeWorkspaceId) {
+      setError("");
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/reports`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: reportId, decision }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        report?: DemoState["reports"][number];
+        error?: string;
+      };
+      if (!res.ok || !data.report) {
+        setError(data.error ?? "Failed to save decision.");
+        return;
+      }
+      setState((current) => ({
+        ...current,
+        reports: current.reports.map((report) => (report.id === reportId ? data.report! : report)),
+      }));
+      return;
+    }
+
+    setState((current) => ({
+      ...current,
+      reports: current.reports.map((report) => (report.id === reportId ? { ...report, decision } : report)),
+    }));
+  }
+
+  async function addOffer() {
+    const targetCandidateId = newOffer.candidateId || state.candidates[0]?.id;
+    const offerCandidate = state.candidates.find((item) => item.id === targetCandidateId);
+    if (!offerCandidate) {
+      setError("Add a candidate before creating an offer.");
+      return;
+    }
+    setError("");
+    if (liveMode && activeWorkspaceId) {
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/offers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          candidateId: offerCandidate.id,
+          compensation: newOffer.compensation || "To be confirmed",
+          title: "Offer letter",
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        offer?: DemoState["offers"][number];
+        error?: string;
+      };
+      if (!res.ok || !data.offer) {
+        setError(data.error ?? "Failed to create offer.");
+        return;
+      }
+      setState((current) => ({ ...current, offers: [data.offer!, ...current.offers] }));
+      setNewOffer({ candidateId: state.candidates[0]?.id ?? "", compensation: "" });
+      setShowAddOffer(false);
+      setMessage("Offer draft created.");
+      return;
+    }
+
+    setState((current) => ({
+      ...current,
+      offers: [
+        {
+          id: `offer-${Date.now()}`,
+          workspaceId: state.workspace.id,
+          candidateId: offerCandidate.id,
+          roleId: offerCandidate.roleId,
+          title: "Offer letter",
+          compensation: newOffer.compensation || "To be confirmed",
+          status: "Draft",
+        },
+        ...current.offers,
+      ],
+    }));
+    setNewOffer({ candidateId: state.candidates[0]?.id ?? "", compensation: "" });
+    setShowAddOffer(false);
+    setMessage("Offer draft created.");
+  }
+
+  async function updateOfferStatus(offerId: string, status: OfferStatus) {
+    if (liveMode && activeWorkspaceId) {
+      setError("");
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/offers`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: offerId, status }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        offer?: DemoState["offers"][number];
+        emailStatus?: { ok: boolean; mode: string; error?: string } | null;
+        error?: string;
+      };
+      if (!res.ok || !data.offer) {
+        setError(data.error ?? "Failed to update offer status.");
+        return;
+      }
+      setState((current) => ({
+        ...current,
+        offers: current.offers.map((item) => (item.id === offerId ? data.offer! : item)),
+      }));
+      if (data.emailStatus && !data.emailStatus.ok) {
+        setError(`Offer updated, but email failed: ${data.emailStatus.error ?? "Delivery error"}`);
+      } else if (data.emailStatus?.mode === "log-only") {
+        setMessage("Offer sent (email logged — provider not configured).");
+      }
+      return;
+    }
+
+    setState((current) => ({
+      ...current,
+      offers: current.offers.map((item) => (item.id === offerId ? { ...item, status } : item)),
+    }));
+  }
+
+  function resetDemo() {
+    setState(demoState);
+    setCandidateId(demoState.candidates[0].id);
+    setRubric(demoState.reports[0].rubric);
+    setActiveReportId(demoState.reports[0]?.id ?? "");
+    setStageFilter("All");
+    setMessage("Sample data restored.");
+  }
+
+  function renderHeaderAction() {
+    if (section === "Pipeline") {
+      return (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setPipelineTab("candidates");
+            setShowAddCandidate((open) => !open);
+          }}
+        >
+          <Plus size={16} />
+          <span>Add candidate</span>
+        </button>
+      );
+    }
+    if (section === "Interview") {
+      return (
+        <button type="button" className="btn" onClick={createReport}>
+          <ClipboardList size={16} />
+          <span>Generate report</span>
+        </button>
+      );
+    }
+    if (section === "Reports") {
+      return (
+        <button type="button" className="btn" onClick={() => setSection("Interview")}>
+          <Video size={16} />
+          <span>New interview</span>
+        </button>
+      );
+    }
+    if (section === "Offers") {
+      return (
+        <button type="button" className="btn" onClick={() => setShowAddOffer((open) => !open)}>
+          <Plus size={16} />
+          <span>New offer</span>
+        </button>
+      );
+    }
+    if (liveMode) {
+      return (
+        <Link className="btn secondary" href="/onboarding">
+          <Plus size={16} />
+          <span>New workspace</span>
+        </Link>
+      );
+    }
+    return (
+      <button type="button" className="btn secondary" onClick={resetDemo}>
+        <RotateCcw size={16} />
+        <span>Restore sample data</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar" aria-label="Workspace navigation">
+        <div className="sidebar-brand">
+          <Logo />
+        </div>
+
+        <div className="workspace-switcher">
+          <button
+            type="button"
+            className="workspace-trigger"
+            onClick={() => setSwitcherOpen((open) => !open)}
+            aria-expanded={switcherOpen}
+            aria-label="Switch workspace type"
+          >
+            <span className="workspace-meta">
+              <span className="workspace-name">{state.workspace.name}</span>
+              <span className="workspace-type">
+                {state.workspace.type === "agency" ? "Agency" : "Company"}
+              </span>
+            </span>
+            <ChevronsUpDown size={15} className="workspace-chevron" aria-hidden="true" />
+          </button>
+
+          {switcherOpen && (
+            <div className="workspace-menu" role="menu">
+              {liveMode && liveWorkspaces.length > 0 ? (
+                <>
+                  {liveWorkspaces.map((ws) => (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      className={`workspace-option ${activeWorkspaceId === ws.id ? "active" : ""}`}
+                      onClick={() => switchLiveWorkspace(ws)}
+                      role="menuitem"
+                    >
+                      <span>
+                        {ws.name}
+                        <small>
+                          {ws.type === "agency" ? "Agency" : "Company"} · {ws.role}
+                        </small>
+                      </span>
+                      {activeWorkspaceId === ws.id && <Check size={15} />}
+                    </button>
+                  ))}
+                  <div className="divider" />
+                  <Link className="workspace-option" href="/onboarding" role="menuitem">
+                    <span>+ New workspace</span>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={`workspace-option ${state.workspace.type === "agency" ? "active" : ""}`}
+                    onClick={() => setWorkspaceType("agency")}
+                    role="menuitem"
+                  >
+                    <span>
+                      Hiring agency
+                      <small>Includes client layer</small>
+                    </span>
+                    {state.workspace.type === "agency" && <Check size={15} />}
+                  </button>
+                  <button
+                    type="button"
+                    className={`workspace-option ${state.workspace.type === "company" ? "active" : ""}`}
+                    onClick={() => setWorkspaceType("company")}
+                    role="menuitem"
+                  >
+                    <span>
+                      Startup / company
+                      <small>Direct hiring</small>
+                    </span>
+                    {state.workspace.type === "company" && <Check size={15} />}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        <nav className="sidebar-nav" aria-label="Primary">
+          {sections.map(({ name, icon: Icon }) => (
+            <button
+              key={name}
+              type="button"
+              className={`sidebar-item ${section === name ? "active" : ""}`}
+              onClick={() => setSection(name)}
+              aria-current={section === name ? "page" : undefined}
+              title={name}
+            >
+              <span className="sidebar-item-left">
+                <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span className="sidebar-label">{name}</span>
+              </span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer stack" style={{ gap: 8 }}>
+          <Link className="sidebar-guest-link" href="/interview/demo-interview">
+            <span className="sidebar-guest-text">Candidate interview link</span>
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+          {userEmail && (
+            <button
+              type="button"
+              className="sidebar-guest-link"
+              onClick={handleLogout}
+              title={`Sign out (${userEmail})`}
+            >
+              <span className="sidebar-guest-text" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                Log out
+              </span>
+              <LogOut size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </aside>
+
+      <div className="main-area">
+        <header className="content-header">
+          <div className="header-title-group">
+            <span className="mobile-brand-mark">
+              <Logo compact />
+            </span>
+            <h1 className="header-title">{section}</h1>
+          </div>
+
+          <div className="header-actions">
+            {section === "Pipeline" && (
+              <div className="search-box">
+                <Search size={15} aria-hidden="true" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search candidates or roles"
+                  aria-label="Search candidates, roles and clients"
+                />
+                {query.trim() && (
+                  <div className="search-results">
+                    {searchResults.length === 0 && <div className="search-empty">No matches</div>}
+                    {searchResults.map((result) => (
+                      <button
+                        key={result.id}
+                        type="button"
+                        className="search-result"
+                        onClick={() => {
+                          if (result.candidateId) setCandidateId(result.candidateId);
+                          setSection(result.section);
+                          setQuery("");
+                        }}
+                      >
+                        <strong>{result.label}</strong>
+                        <span>{result.detail}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {renderHeaderAction()}
+          </div>
+        </header>
+
+        <main className={section === "Interview" ? "content-body wide" : "content-body"}>
+          {loadingData && (
+            <div className="notice" role="status">
+              Loading workspace...
+            </div>
+          )}
+
+          {error && (
+            <div className="notice row" role="alert">
+              <span>{error}</span>
+              <button type="button" className="btn ghost sm" onClick={() => setError("")}>
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {message && (
+            <div className="notice row" role="status">
+              <span>{message}</span>
+              <button type="button" className="btn ghost sm" onClick={() => setMessage("")}>
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {section === "Pipeline" && (
+            <div key="Pipeline" className="section-animate stack">
+              <div className="row wrap">
+                <div className="filter-bar" role="tablist" aria-label="Pipeline view">
+                  <button
+                    type="button"
+                    className={`filter-pill ${pipelineTab === "candidates" ? "active" : ""}`}
+                    onClick={() => setPipelineTab("candidates")}
+                  >
+                    Candidates ({state.candidates.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`filter-pill ${pipelineTab === "roles" ? "active" : ""}`}
+                    onClick={() => setPipelineTab("roles")}
+                  >
+                    Roles &amp; JD ({state.roles.length})
+                  </button>
+                </div>
+
+                {pipelineTab === "candidates" && (
+                  <div className="filter-bar" role="tablist" aria-label="Filter by stage">
+                    {(["All", ...stages] as const).map((stage) => (
+                      <button
+                        key={stage}
+                        type="button"
+                        className={`filter-pill ${stageFilter === stage ? "active" : ""}`}
+                        onClick={() => setStageFilter(stage)}
+                      >
+                        {stage}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {showAddCandidate && pipelineTab === "candidates" && (
+                <section className="card stack" aria-label="Add candidate">
+                  <div className="row">
+                    <h2>New candidate</h2>
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => setShowAddCandidate(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <div className="grid grid-2">
+                    <div className="field">
+                      <label htmlFor="cand-name">Name</label>
+                      <input
+                        id="cand-name"
+                        className="input"
+                        value={newCandidate.name}
+                        onChange={(e) => setNewCandidate({ ...newCandidate, name: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="cand-email">Email</label>
+                      <input
+                        id="cand-email"
+                        className="input"
+                        type="email"
+                        value={newCandidate.email}
+                        onChange={(e) => setNewCandidate({ ...newCandidate, email: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="cand-role">Role</label>
+                      <select
+                        id="cand-role"
+                        className="input"
+                        value={newCandidate.roleId}
+                        onChange={(e) => setNewCandidate({ ...newCandidate, roleId: e.target.value })}
+                      >
+                        {state.roles.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="cand-claims">Resume claims (comma-separated)</label>
+                      <input
+                        id="cand-claims"
+                        className="input"
+                        placeholder="React, TypeScript, Testing"
+                        value={newCandidate.claims}
+                        onChange={(e) => setNewCandidate({ ...newCandidate, claims: e.target.value })}
+                      />
+                    </div>
+                    {liveMode && (
+                      <div className="field">
+                        <label htmlFor="cand-resume">Resume (PDF, DOC, DOCX · max 5 MB)</label>
+                        <input
+                          id="cand-resume"
+                          className="input"
+                          type="file"
+                          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                          onChange={(e) => setResumeFile(e.target.files?.[0] ?? null)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <button type="button" className="btn" onClick={addCandidate}>
+                      Save candidate
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              {pipelineTab === "candidates" ? (
+                <section className="card" style={{ padding: 0, overflow: "hidden" }}>
+                  {filteredCandidates.length === 0 ? (
+                    <div className="empty-state" style={{ margin: 16 }}>
+                      <span>No candidates in {stageFilter} stage.</span>
+                      <button
+                        type="button"
+                        className="btn secondary sm"
+                        onClick={() => setStageFilter("All")}
+                      >
+                        Show all stages
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                    <div className="data-table-wrap desktop-only-table">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Candidate</th>
+                            <th>Role</th>
+                            <th>Stage</th>
+                            <th>Score</th>
+                            <th style={{ textAlign: "right" }}>Next action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredCandidates.map((item) => {
+                            const itemRole = state.roles.find((entry) => entry.id === item.roleId);
+                            const itemReport = state.reports.find((rep) => rep.candidateId === item.id);
+                            const nextStep = nextStepForStage(item.stage);
+                            const isOpen = expandedCandidateId === item.id;
+
+                            return (
+                              <Fragment key={item.id}>
+                                <tr>
+                                  <td>
+                                    <button
+                                      type="button"
+                                      className="btn ghost sm"
+                                      style={{ padding: 0, fontWeight: 600 }}
+                                      onClick={() =>
+                                        setExpandedCandidateId(isOpen ? null : item.id)
+                                      }
+                                      aria-expanded={isOpen}
+                                    >
+                                      {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                      <span className="avatar">{initials(item.name)}</span>
+                                      <span>{item.name}</span>
+                                    </button>
+                                  </td>
+                                  <td className="muted">{itemRole?.title ?? "Role"}</td>
+                                  <td>
+                                    <span className={item.stage === "Technical" ? "badge gold" : "badge"}>
+                                      {item.stage}
+                                    </span>
+                                  </td>
+                                  <td className="mono">
+                                    {itemReport ? `${itemReport.overall}/10` : "—"}
+                                  </td>
+                                  <td style={{ textAlign: "right" }}>
+                                    <button
+                                      type="button"
+                                      className="btn secondary sm"
+                                      onClick={() => {
+                                        selectCandidate(item.id);
+                                        if (nextStep.goTo) {
+                                          setSection(nextStep.goTo);
+                                        } else if (nextStep.nextStage) {
+                                          updateCandidate(item.id, { stage: nextStep.nextStage });
+                                        }
+                                      }}
+                                    >
+                                      {nextStep.label}
+                                    </button>
+                                  </td>
+                                </tr>
+                                {isOpen && (
+                                  <tr>
+                                    <td colSpan={5} style={{ padding: 0 }}>
+                                      <div className="disclosure-panel">
+                                        <div className="row wrap">
+                                          <span className="muted" style={{ fontSize: 12.5 }}>
+                                            {item.email} · {item.consent ? "Consent recorded" : "Consent pending"}
+                                          </span>
+                                          <select
+                                            className="input"
+                                            style={{ width: 160, padding: "5px 8px", fontSize: 12.5 }}
+                                            value={item.stage}
+                                            onChange={(event) =>
+                                              updateCandidate(item.id, {
+                                                stage: event.target.value as Stage,
+                                              })
+                                            }
+                                            aria-label={`Stage for ${item.name}`}
+                                          >
+                                            {stages.map((stage) => (
+                                              <option key={stage}>{stage}</option>
+                                            ))}
+                                          </select>
+                                        </div>
+                                        <div className="row wrap" style={{ justifyContent: "space-between", gap: 8 }}>
+                                          <div className="row wrap" style={{ justifyContent: "flex-start", gap: 6 }}>
+                                            {item.resumeClaims.map((claim) => (
+                                              <span className="badge" key={claim}>
+                                                {claim}
+                                              </span>
+                                            ))}
+                                          </div>
+                                          {liveMode && (
+                                            <div className="row wrap" style={{ gap: 8 }}>
+                                              {item.resumePath && (
+                                                <button
+                                                  type="button"
+                                                  className="btn secondary sm"
+                                                  onClick={() => viewCandidateResume(item.id)}
+                                                >
+                                                  View resume
+                                                </button>
+                                              )}
+                                              <label className="btn ghost sm">
+                                                {item.resumePath ? "Replace resume" : "Upload resume"}
+                                                <input
+                                                  type="file"
+                                                  hidden
+                                                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                                  onChange={(e) => {
+                                                    const f = e.target.files?.[0];
+                                                    if (f) uploadCandidateResume(item.id, f);
+                                                  }}
+                                                />
+                                              </label>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )}
+                              </Fragment>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="mobile-cand-list">
+                      {filteredCandidates.map((item) => {
+                        const itemRole = state.roles.find((entry) => entry.id === item.roleId);
+                        const itemReport = state.reports.find((rep) => rep.candidateId === item.id);
+                        const nextStep = nextStepForStage(item.stage);
+                        const isOpen = expandedCandidateId === item.id;
+
+                        return (
+                          <div className="mobile-cand-item" key={`m-${item.id}`}>
+                            <div className="mobile-cand-top">
+                              <button
+                                type="button"
+                                className="btn ghost sm"
+                                style={{ padding: 0, fontWeight: 600 }}
+                                onClick={() => setExpandedCandidateId(isOpen ? null : item.id)}
+                                aria-expanded={isOpen}
+                              >
+                                <span className="avatar">{initials(item.name)}</span>
+                                <span>{item.name}</span>
+                              </button>
+                              <span className="mono text-sm" style={{ fontWeight: 600 }}>
+                                {itemReport ? `${itemReport.overall}/10` : "—"}
+                              </span>
+                            </div>
+
+                            <div className="mobile-cand-bottom">
+                              <div className="row" style={{ gap: 6, minWidth: 0 }}>
+                                <span className="muted text-xs" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                  {itemRole?.title ?? "Role"}
+                                </span>
+                                <span className={item.stage === "Technical" ? "badge gold" : "badge"}>
+                                  {item.stage}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className="btn secondary sm"
+                                onClick={() => {
+                                  selectCandidate(item.id);
+                                  if (nextStep.goTo) {
+                                    setSection(nextStep.goTo);
+                                  } else if (nextStep.nextStage) {
+                                    updateCandidate(item.id, { stage: nextStep.nextStage });
+                                  }
+                                }}
+                              >
+                                {nextStep.label}
+                              </button>
+                            </div>
+
+                            {isOpen && (
+                              <div className="disclosure-panel" style={{ borderRadius: 8, border: "1px solid var(--border)" }}>
+                                <div className="row wrap">
+                                  <span className="muted text-xs">
+                                    {item.email} · {item.consent ? "Consent recorded" : "Consent pending"}
+                                  </span>
+                                  <select
+                                    className="input"
+                                    style={{ width: 140, padding: "4px 8px", fontSize: 12 }}
+                                    value={item.stage}
+                                    onChange={(event) =>
+                                      updateCandidate(item.id, { stage: event.target.value as Stage })
+                                    }
+                                    aria-label={`Stage for ${item.name}`}
+                                  >
+                                    {stages.map((stage) => (
+                                      <option key={stage}>{stage}</option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <div className="row wrap" style={{ justifyContent: "space-between", gap: 8 }}>
+                                  <div className="row wrap" style={{ justifyContent: "flex-start", gap: 6 }}>
+                                    {item.resumeClaims.map((claim) => (
+                                      <span className="badge" key={claim}>
+                                        {claim}
+                                      </span>
+                                    ))}
+                                  </div>
+                                  {liveMode && item.resumePath && (
+                                    <button
+                                      type="button"
+                                      className="btn secondary sm"
+                                      onClick={() => viewCandidateResume(item.id)}
+                                    >
+                                      View resume
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                  )}
+                </section>
+              ) : (
+                <div className="grid grid-2">
+                  <section className="card stack">
+                    <h2>Open roles</h2>
+                    <div>
+                      {state.roles.map((item) => (
+                        <div key={item.id} className="hairline-row" style={{ alignItems: "flex-start" }}>
+                          <div className="stack" style={{ gap: 4 }}>
+                            <div className="row wrap" style={{ justifyContent: "flex-start" }}>
+                              <strong>{item.title}</strong>
+                              <span className="badge">{item.level}</span>
+                            </div>
+                            <p className="muted" style={{ fontSize: 13 }}>
+                              {item.jd}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="card stack">
+                    <h2>Create role</h2>
+                    <div className="field">
+                      <label htmlFor="role-title">Role title</label>
+                      <input
+                        id="role-title"
+                        className="input"
+                        value={newRole.title}
+                        onChange={(e) => setNewRole({ ...newRole, title: e.target.value })}
+                      />
+                    </div>
+                    {state.workspace.type === "agency" && (
+                      <div className="field">
+                        <label htmlFor="role-client">Client</label>
+                        <select
+                          id="role-client"
+                          className="input"
+                          value={newRole.clientId}
+                          onChange={(e) => setNewRole({ ...newRole, clientId: e.target.value })}
+                        >
+                          {state.clients.map((client) => (
+                            <option key={client.id} value={client.id}>
+                              {client.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <div className="field">
+                      <label htmlFor="role-jd">Job description</label>
+                      <textarea
+                        id="role-jd"
+                        className="input"
+                        value={newRole.jd}
+                        onChange={(e) => setNewRole({ ...newRole, jd: e.target.value })}
+                      />
+                    </div>
+                    <button type="button" className="btn secondary" onClick={addRole}>
+                      Create role
+                    </button>
+                  </section>
+                </div>
+              )}
+            </div>
+          )}
+
+          {section === "Interview" && (!candidate || !role) && (
+            <div key="Interview-empty" className="section-animate card empty-state">
+              <span>Add a role and candidate in Pipeline before starting an interview room.</span>
+              <button type="button" className="btn secondary sm" onClick={() => setSection("Pipeline")}>
+                Go to Pipeline
+              </button>
+            </div>
+          )}
+
+          {section === "Interview" && candidate && role && (
+            <div key="Interview" className="section-animate stack">
+              <div className="row wrap">
+                <div className="row wrap" style={{ gap: 8 }}>
+                  <select
+                    className="input"
+                    style={{ width: 230 }}
+                    value={candidate.id}
+                    onChange={(e) => selectCandidate(e.target.value)}
+                    aria-label="Select candidate"
+                  >
+                    {state.candidates.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="badge gold mono">Avg {rubricAverage}/10</span>
+                  {liveMode && (
+                    <select
+                      className="input"
+                      style={{ width: 150 }}
+                      value={activeSession?.status === "live" ? "live" : activeSession?.status === "completed" ? "completed" : "scheduled"}
+                      disabled={isSessionCompleted}
+                      onChange={(e) =>
+                        void persistInterviewSession({ status: e.target.value as SessionStatus })
+                      }
+                      aria-label="Session status"
+                    >
+                      <option value="scheduled">Scheduled</option>
+                      <option value="live">In progress</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                  )}
+                  {liveMode && sessionSaveState === "saving" && (
+                    <span className="badge">Saving...</span>
+                  )}
+                  {liveMode && sessionSaveState === "saved" && (
+                    <span className="badge">Saved</span>
+                  )}
+                  {liveMode && isSessionCompleted && (
+                    <span className="badge">Snapshot locked</span>
+                  )}
+                </div>
+                <div className="row wrap" style={{ gap: 8 }}>
+                  {liveMode && activeSession?.id && (
+                    <button
+                      type="button"
+                      className="btn secondary sm"
+                      onClick={() => void requestInterviewerVideoJoin()}
+                    >
+                      <Video size={14} />{" "}
+                      {videoInfo
+                        ? videoInfo.configured
+                          ? `Room ready`
+                          : "Video disabled"
+                        : "Video room"}
+                    </button>
+                  )}
+                  {liveMode && (
+                    <span className={activeSession?.recordingConsentAt ? "badge solid" : "badge"}>
+                      {activeSession?.recordingConsentAt ? "Recording ON" : "Recording OFF"}
+                    </span>
+                  )}
+                  {liveMode && isSessionCompleted && (
+                    <button
+                      type="button"
+                      className="btn secondary sm"
+                      onClick={() => void startNewSessionForCandidate()}
+                    >
+                      New session
+                    </button>
+                  )}
+                  {liveMode ? (
+                    <button
+                      type="button"
+                      className="btn secondary sm"
+                      onClick={createGuestInterviewLink}
+                    >
+                      Candidate invite <ArrowUpRight size={14} />
+                    </button>
+                  ) : (
+                    <Link className="btn secondary sm" href="/interview/demo-interview">
+                      Candidate invite <ArrowUpRight size={14} />
+                    </Link>
+                  )}
+                </div>
+              </div>
+
+              {liveMode && sessionSaveState === "error" && (
+                <div className="notice row wrap" role="alert">
+                  <span className="text-xs">
+                    Save failed: {sessionSaveError || "Unable to persist interview changes."}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn secondary sm"
+                    onClick={() => void persistInterviewSession(pendingSessionPatchRef.current)}
+                  >
+                    Retry save
+                  </button>
+                </div>
+              )}
+
+              {liveMode && videoInfo && (
+                <div className="notice row wrap">
+                  <span className="text-xs">
+                    {videoInfo.configured
+                      ? `LiveKit room ${videoInfo.roomName} ready · ${videoInfo.recordingActive ? "Recording ON (candidate consented)" : "Recording OFF (awaiting candidate consent)"}`
+                      : `Video disabled: ${videoInfo.setupHint ?? "LiveKit credentials are not configured."}`}
+                  </span>
+                </div>
+              )}
+
+              {liveMode && guestLinkInfo && (
+                <div className="notice row wrap">
+                  <span className="text-xs" style={{ wordBreak: "break-all" }}>
+                    Invite: <span className="mono">{guestLinkInfo.url}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn secondary sm"
+                    onClick={revokeGuestInterviewLink}
+                  >
+                    Revoke
+                  </button>
+                </div>
+              )}
+
+              <div className="interview-grid">
+                <section className="card stack">
+                  <div>
+                    <h2>{candidate.name}</h2>
+                    <p className="muted" style={{ fontSize: 13 }}>
+                      {role.title} · {role.level}
+                    </p>
+                  </div>
+                  <div className="divider" />
+                  <div>
+                    <h3 style={{ marginBottom: 8 }}>Resume claims</h3>
+                    <div className="row wrap" style={{ justifyContent: "flex-start", gap: 6 }}>
+                      {candidate.resumeClaims.map((claim) => (
+                        <span className="badge" key={claim}>
+                          {claim}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="divider" />
+                  <div>
+                    <h3 style={{ marginBottom: 6 }}>Job description</h3>
+                    <p className="muted" style={{ fontSize: 13 }}>
+                      {role.jd}
+                    </p>
+                  </div>
+                </section>
+
+                <section className="card stack">
+                  <div className="row wrap">
+                    <div>
+                      <h2>Two Sum</h2>
+                      <p className="muted" style={{ fontSize: 13 }}>
+                        Return indices of two numbers that add up to the target.
+                      </p>
+                    </div>
+                    <span className="badge">JavaScript</span>
+                  </div>
+
+                  <CodeEditor
+                    value={code}
+                    onChange={(nextCode) => {
+                      if (liveMode && isSessionCompleted) return;
+                      setCode(nextCode);
+                      scheduleSessionAutosave({ codeSnapshot: nextCode });
+                    }}
+                    filename="two-sum.js"
+                    language="JavaScript"
+                    ariaLabel="Code editor"
+                  />
+
+                  <div className="row wrap" style={{ justifyContent: "flex-start", gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={liveMode && isSessionCompleted}
+                      onClick={() => void runInterviewCodeTests()}
+                    >
+                      <Play size={15} /> Run tests
+                    </button>
+                    {executionNote && <span className="badge">{executionNote}</span>}
+                  </div>
+
+                  {tests.map((test) => (
+                    <div className="test" key={test.name}>
+                      <span>
+                        <strong>{test.name}</strong>
+                        <br />
+                        <span className="muted">{test.detail}</span>
+                      </span>
+                      <span className={test.passed ? "pass" : "fail"}>
+                        {test.passed ? "PASS" : "FAIL"}
+                      </span>
+                    </div>
+                  ))}
+                </section>
+
+                <section className="card stack">
+                  <h2>Notes &amp; rubric</h2>
+                  <textarea
+                    className="input"
+                    value={notes}
+                    disabled={liveMode && isSessionCompleted}
+                    onChange={(e) => {
+                      const nextNotes = e.target.value;
+                      setNotes(nextNotes);
+                      scheduleSessionAutosave({ notes: nextNotes });
+                    }}
+                    aria-label="Interviewer notes"
+                  />
+                  <div className="rubric">
+                    {rubricLabels.map(([key, label]) => (
+                      <label className="rubric-row" key={key}>
+                        <span>
+                          {label}
+                          <input
+                            type="range"
+                            min="1"
+                            max="10"
+                            disabled={liveMode && isSessionCompleted}
+                            value={rubric[key]}
+                            onChange={(e) => {
+                              const nextRubric = { ...rubric, [key]: Number(e.target.value) };
+                              setRubric(nextRubric);
+                              scheduleSessionAutosave({ rubric: nextRubric });
+                            }}
+                          />
+                        </span>
+                        <span className="score">{rubric[key]}/10</span>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            </div>
+          )}
+
+          {section === "Reports" && (
+            <div key="Reports" className="section-animate stack">
+              {state.reports.length === 0 ? (
+                <div className="card empty-state">
+                  <span>No reports yet. Complete an interview round to generate one.</span>
+                  <button
+                    type="button"
+                    className="btn secondary sm"
+                    onClick={() => setSection("Interview")}
+                  >
+                    Open Interview Room
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {state.reports.length > 1 && (
+                    <div className="filter-bar">
+                      {state.reports.map((report) => {
+                        const rc = state.candidates.find((c) => c.id === report.candidateId);
+                        return (
+                          <button
+                            key={report.id}
+                            type="button"
+                            className={`filter-pill ${activeReport?.id === report.id ? "active" : ""}`}
+                            onClick={() => setActiveReportId(report.id)}
+                          >
+                            {rc?.name} · {report.overall}/10
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {activeReport && (() => {
+                    const reportCandidate = state.candidates.find(
+                      (item) => item.id === activeReport.candidateId
+                    );
+                    const reportRole = state.roles.find((item) => item.id === activeReport.roleId);
+                    const isDemoReport =
+                      Boolean(activeReport.isDemo) ||
+                      activeReport.modelVersion.toLowerCase().includes("demo");
+                    const isOverridden =
+                      activeReport.decision !== "Pending" &&
+                      Boolean(
+                        activeReport.recommendation &&
+                          activeReport.recommendation !== activeReport.decision
+                      );
+                    return (
+                      <article className="card report-doc">
+                        <div className="row wrap" style={{ alignItems: "flex-start" }}>
+                          <div style={{ maxWidth: 600 }}>
+                            <div className="row wrap" style={{ gap: 8 }}>
+                              <div className="eyebrow">Technical evaluation</div>
+                              {isDemoReport && <span className="badge gold">Demo report</span>}
+                            </div>
+                            <h2 style={{ fontSize: 20, marginTop: 4 }}>
+                              {reportCandidate?.name} — {reportRole?.title}
+                            </h2>
+                            <p className="muted" style={{ marginTop: 8 }}>
+                              {activeReport.summary}
+                            </p>
+                            <p className="muted text-xs mono" style={{ marginTop: 8 }}>
+                              Model: {activeReport.modelVersion} · Rubric: {activeReport.rubricVersion}
+                              {activeReport.promptVersion ? ` · Prompt: ${activeReport.promptVersion}` : ""}
+                            </p>
+                          </div>
+                          <div style={{ textAlign: "right" }}>
+                            <div className="report-score">{activeReport.overall}/10</div>
+                            <div style={{ marginTop: 6 }}>
+                              <span className="badge gold">{activeReport.confidence} confidence</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {activeReport.dimensions && activeReport.dimensions.length > 0 && (
+                          <>
+                            <div className="divider" />
+                            <div>
+                              <h3 style={{ marginBottom: 8 }}>Dimension breakdown</h3>
+                              {activeReport.dimensions.map((dim) => (
+                                <div className="hairline-row" key={dim.key}>
+                                  <span>
+                                    <strong>{dim.label}</strong>
+                                    <br />
+                                    <span className="muted" style={{ fontSize: 13 }}>
+                                      {dim.evidence}
+                                    </span>
+                                  </span>
+                                  <span className="row" style={{ gap: 8 }}>
+                                    <span className="badge">{dim.confidence}</span>
+                                    <span className="badge gold mono">{dim.score}/10</span>
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </>
+                        )}
+
+                        {activeReport.redFlags && activeReport.redFlags.length > 0 && (
+                          <>
+                            <div className="divider" />
+                            <div>
+                              <h3>Red flags</h3>
+                              <ul>
+                                {activeReport.redFlags.map((flag) => (
+                                  <li key={flag}>{flag}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          </>
+                        )}
+
+                        <div className="divider" />
+
+                        <div className="grid grid-2">
+                          <div>
+                            <h3>Evidence</h3>
+                            <ul>
+                              {activeReport.evidence.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div>
+                            <h3>Follow-up questions</h3>
+                            <ul>
+                              {activeReport.followUps.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div>
+                            <h3>Strengths</h3>
+                            <ul>
+                              {activeReport.strengths.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div>
+                            <h3>Gaps</h3>
+                            <ul>
+                              {activeReport.gaps.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+
+                        <div className="divider" />
+
+                        <div>
+                          <h3 style={{ marginBottom: 8 }}>Resume-claim verification</h3>
+                          {activeReport.claimVerification.map((item) => (
+                            <div className="hairline-row" key={item.claim}>
+                              <span>
+                                <strong>{item.claim}</strong>
+                                <br />
+                                <span className="muted" style={{ fontSize: 13 }}>
+                                  {item.evidence}
+                                </span>
+                              </span>
+                              <span className={item.status === "Evidenced" ? "badge gold" : "badge"}>
+                                {item.status}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="divider" />
+
+                        <div className="row wrap">
+                          <div className="row wrap" style={{ gap: 8 }}>
+                            <span className="badge solid">Decision: {activeReport.decision}</span>
+                            {activeReport.recommendation && (
+                              <span className="badge">
+                                Suggested: {activeReport.recommendation}
+                              </span>
+                            )}
+                            {isOverridden && (
+                              <span className="badge gold">Human override recorded</span>
+                            )}
+                          </div>
+                          <div className="row wrap">
+                            <button
+                              type="button"
+                              className="btn sm"
+                              onClick={() => decide(activeReport.id, "Advance")}
+                            >
+                              Advance
+                            </button>
+                            <button
+                              type="button"
+                              className="btn secondary sm"
+                              onClick={() => decide(activeReport.id, "Hold")}
+                            >
+                              Hold
+                            </button>
+                            <button
+                              type="button"
+                              className="btn secondary sm"
+                              onClick={() => decide(activeReport.id, "Reject")}
+                            >
+                              Reject
+                            </button>
+                            {liveMode ? (
+                              <button
+                                type="button"
+                                className="btn ghost sm"
+                                onClick={() => createReportShareLink(activeReport.id)}
+                              >
+                                <Share2 size={14} /> Share
+                              </button>
+                            ) : (
+                              <Link className="btn ghost sm" href={`/report/${activeReport.shareToken}`}>
+                                <Share2 size={14} /> Share
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+                        {liveMode && shareLinkInfo && (
+                          <div className="notice row wrap" style={{ marginTop: 12 }}>
+                            <span className="text-xs" style={{ wordBreak: "break-all" }}>
+                              Share link: <span className="mono">{shareLinkInfo.url}</span>
+                            </span>
+                            <button
+                              type="button"
+                              className="btn secondary sm"
+                              onClick={revokeReportShareLink}
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })()}
+                </>
+              )}
+            </div>
+          )}
+
+          {section === "Offers" && (
+            <div key="Offers" className="section-animate stack">
+              {showAddOffer && (
+                <section className="card stack">
+                  <div className="row">
+                    <h2>New offer draft</h2>
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => setShowAddOffer(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <div className="grid grid-2">
+                    <div className="field">
+                      <label htmlFor="offer-cand">Candidate</label>
+                      <select
+                        id="offer-cand"
+                        className="input"
+                        value={newOffer.candidateId}
+                        onChange={(e) => setNewOffer({ ...newOffer, candidateId: e.target.value })}
+                      >
+                        {state.candidates.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="offer-comp">Compensation</label>
+                      <input
+                        id="offer-comp"
+                        className="input"
+                        placeholder="e.g. ₹12 LPA + benefits"
+                        value={newOffer.compensation}
+                        onChange={(e) => setNewOffer({ ...newOffer, compensation: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <button type="button" className="btn" onClick={addOffer}>
+                      Create draft
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              <section className="card offer-list-card">
+                {state.offers.length === 0 ? (
+                  <div className="empty-state">
+                    <span>No offer drafts yet.</span>
+                    <button
+                      type="button"
+                      className="btn secondary sm"
+                      onClick={() => setShowAddOffer(true)}
+                    >
+                      Create first offer
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    {state.offers.map((offer) => {
+                      const offerCandidate = state.candidates.find(
+                        (item) => item.id === offer.candidateId
+                      );
+                      return (
+                        <div className="hairline-row" key={offer.id}>
+                          <div className="stack" style={{ gap: 4 }}>
+                            <div className="row wrap" style={{ justifyContent: "flex-start", gap: 8 }}>
+                              <strong>{offerCandidate?.name}</strong>
+                              <span
+                                className={
+                                  offer.status === "Accepted"
+                                    ? "badge solid"
+                                    : offer.status === "Sent"
+                                      ? "badge gold"
+                                      : "badge"
+                                }
+                              >
+                                {offer.status}
+                              </span>
+                            </div>
+                            <span className="muted text-sm">
+                              {offer.title} · <span className="mono">{offer.compensation}</span>
+                            </span>
+                          </div>
+
+                          <div className="row wrap" style={{ gap: 8 }}>
+                            {offer.status === "Draft" && (
+                              <button
+                                type="button"
+                                className="btn sm"
+                                onClick={() => updateOfferStatus(offer.id, "Sent")}
+                              >
+                                Send offer
+                              </button>
+                            )}
+                            {offer.status === "Sent" && (
+                              <button
+                                type="button"
+                                className="btn secondary sm"
+                                onClick={() => updateOfferStatus(offer.id, "Accepted")}
+                              >
+                                Mark accepted
+                              </button>
+                            )}
+                            <select
+                              className="input"
+                              style={{ width: 112, padding: "5px 8px", fontSize: 12 }}
+                              value={offer.status}
+                              aria-label={`Offer status for ${offerCandidate?.name ?? offer.title}`}
+                              onChange={(e) => updateOfferStatus(offer.id, e.target.value as OfferStatus)}
+                            >
+                              {(
+                                ["Draft", "Sent", "Accepted", "Declined", "Expired"] as OfferStatus[]
+                              ).map((status) => (
+                                <option key={status}>{status}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {section === "Workspace" && (
+            <div key="Workspace" className="section-animate grid grid-2">
+              <div className="stack">
+                <section className="card stack">
+                  <h2>Workspace mode</h2>
+                  <p className="muted" style={{ fontSize: 13 }}>
+                    Agency mode enables the client layer. Company mode hires directly.
+                  </p>
+                  <div className="row wrap" style={{ justifyContent: "flex-start" }}>
+                    <button
+                      type="button"
+                      className={state.workspace.type === "agency" ? "btn" : "btn secondary"}
+                      onClick={() => setWorkspaceType("agency")}
+                    >
+                      Hiring agency
+                    </button>
+                    <button
+                      type="button"
+                      className={state.workspace.type === "company" ? "btn" : "btn secondary"}
+                      onClick={() => setWorkspaceType("company")}
+                    >
+                      Startup / company
+                    </button>
+                  </div>
+                </section>
+
+                {state.workspace.type === "agency" && (
+                  <section className="card stack">
+                    <h2>Clients</h2>
+                    {state.clients.length === 0 ? (
+                      <div className="empty-state">No clients added yet.</div>
+                    ) : (
+                      <div>
+                        {state.clients.map((client) => (
+                          <div className="hairline-row" key={client.id}>
+                            <span>
+                              <strong>{client.name}</strong>
+                              <br />
+                              <span className="muted" style={{ fontSize: 12.5 }}>
+                                {client.contactEmail || "Contact email pending"}
+                              </span>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="divider" />
+                    <div className="row">
+                      <input
+                        id="new-client"
+                        className="input"
+                        placeholder="New client name"
+                        aria-label="Add client"
+                        value={newClient}
+                        onChange={(e) => setNewClient(e.target.value)}
+                      />
+                      <button type="button" className="btn secondary" onClick={addClient}>
+                        Add
+                      </button>
+                    </div>
+                  </section>
+                )}
+              </div>
+
+              <div className="stack">
+                {liveMode && activeLiveWorkspace && (
+                  <section className="card stack">
+                    <div className="row">
+                      <h2>Team &amp; roles</h2>
+                      <span className="badge">{activeLiveWorkspace.role}</span>
+                    </div>
+                    <div>
+                      {members.map((member) => (
+                        <div className="hairline-row" key={member.userId}>
+                          <span>
+                            <strong>{member.fullName || member.email}</strong>
+                            <br />
+                            <span className="muted text-xs">{member.email}</span>
+                          </span>
+                          {(activeLiveWorkspace.role === "owner" ||
+                            activeLiveWorkspace.role === "admin") ? (
+                            <select
+                              className="input"
+                              style={{ width: 132, padding: "5px 8px", fontSize: 12 }}
+                              value={member.role}
+                              aria-label={`Role for ${member.email}`}
+                              onChange={(e) => updateMemberRole(member.userId, e.target.value)}
+                            >
+                              <option value="owner">owner</option>
+                              <option value="admin">admin</option>
+                              <option value="recruiter">recruiter</option>
+                              <option value="interviewer">interviewer</option>
+                              <option value="client_viewer">client_viewer</option>
+                            </select>
+                          ) : (
+                            <span className="badge">{member.role}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {(activeLiveWorkspace.role === "owner" ||
+                      activeLiveWorkspace.role === "admin") && (
+                      <>
+                        <div className="divider" />
+                        <div className="row wrap">
+                          <input
+                            className="input"
+                            style={{ flex: 1, minWidth: 160 }}
+                            type="email"
+                            placeholder="teammate@company.com"
+                            aria-label="Invite email"
+                            value={inviteEmail}
+                            onChange={(e) => setInviteEmail(e.target.value)}
+                          />
+                          <select
+                            className="input"
+                            style={{ width: 132 }}
+                            aria-label="Invite role"
+                            value={inviteRole}
+                            onChange={(e) => setInviteRole(e.target.value)}
+                          >
+                            <option value="admin">admin</option>
+                            <option value="recruiter">recruiter</option>
+                            <option value="interviewer">interviewer</option>
+                            <option value="client_viewer">client_viewer</option>
+                          </select>
+                          <button type="button" className="btn sm" onClick={sendTeamInvite}>
+                            Invite
+                          </button>
+                        </div>
+
+                        {generatedInviteUrl && (
+                          <div className="notice text-xs" style={{ wordBreak: "break-all" }}>
+                            Invite link: <span className="mono">{generatedInviteUrl}</span>
+                          </div>
+                        )}
+
+                        {invites.length > 0 && (
+                          <div>
+                            {invites.slice(0, 5).map((inv) => (
+                              <div className="hairline-row" key={inv.id}>
+                                <span className="text-xs">
+                                  <strong>{inv.email}</strong> · {inv.role}
+                                </span>
+                                <span className="badge">
+                                  {inv.accepted_at ? "Accepted" : "Pending"}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </section>
+                )}
+
+                <section className="card stack">
+                  <h2>Integrations</h2>
+                  <div>
+                    {providerStatus.map((provider) => (
+                      <div className="hairline-row" key={provider.name}>
+                        <span>
+                          <strong>{provider.name}</strong>
+                          <br />
+                          <span className="muted text-xs">
+                            {provider.status}
+                          </span>
+                        </span>
+                        <span className="badge gold">Not connected</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="card stack">
+                  <h2>Usage</h2>
+                  <p className="muted text-sm">
+                    <span className="mono">{state.reports.length}</span> reports ·{" "}
+                    <span className="mono">{state.candidates.length}</span> candidates
+                  </p>
+                </section>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      <nav className="bottom-nav" aria-label="Mobile navigation">
+        {sections.map(({ name, icon: Icon }) => (
+          <button
+            key={name}
+            type="button"
+            className={`bottom-nav-item ${section === name ? "active" : ""}`}
+            onClick={() => setSection(name)}
+            aria-current={section === name ? "page" : undefined}
+          >
+            <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>{name}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
