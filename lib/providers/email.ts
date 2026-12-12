@@ -113,28 +113,28 @@ function wrapEmailLayout(args: {
 }): string {
   const ctaBlock =
     args.ctaLabel && args.ctaUrl
-      ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(args.ctaUrl)}" style="display:inline-block;background:#071512;color:#F5F0E6;text-decoration:none;font-weight:600;font-size:14px;padding:12px 20px;border-radius:8px;">${escapeHtml(args.ctaLabel)}</a></p>`
+      ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(args.ctaUrl)}" style="display:inline-block;background:#0B5FFF;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:8px;">${escapeHtml(args.ctaLabel)}</a></p>`
       : "";
   const footBlock = args.footnote
-    ? `<p style="margin:20px 0 0;font-size:12px;color:rgba(7,21,18,0.62);line-height:1.5;">${escapeHtml(args.footnote)}</p>`
+    ? `<p style="margin:20px 0 0;font-size:12px;color:#5E5E5E;line-height:1.5;">${escapeHtml(args.footnote)}</p>`
     : "";
 
   return `<!doctype html>
 <html>
-  <body style="margin:0;padding:32px 16px;background:#F5F0E6;color:#071512;font-family:Archivo,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;border:1px solid rgba(7,21,18,0.16);border-radius:12px;background:#F5F0E6;">
+  <body style="margin:0;padding:32px 16px;background:#F4F2EE;color:#191919;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;border:1px solid #E3E0DA;border-radius:12px;background:#FFFFFF;">
       <tr>
         <td style="padding:28px 28px 24px;">
-          <div style="font-size:16px;font-weight:700;color:#071512;letter-spacing:-0.02em;">
-            brieflypicked<span style="color:#E4572E;">.</span>
+          <div style="font-size:16px;font-weight:700;color:#191919;letter-spacing:-0.02em;">
+            BrieflyPicked
           </div>
-          <div style="margin-top:20px;font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:rgba(7,21,18,0.64);">
+          <div style="margin-top:18px;font-size:12px;font-weight:500;color:#0B5FFF;">
             ${escapeHtml(args.eyebrow)}
           </div>
-          <h1 style="margin:6px 0 12px;font-family:Fraunces,Georgia,serif;font-size:22px;line-height:1.2;color:#071512;">
+          <h1 style="margin:6px 0 12px;font-size:20px;font-weight:600;line-height:1.3;color:#191919;">
             ${escapeHtml(args.heading)}
           </h1>
-          <div style="font-size:14px;line-height:1.6;color:#071512;">
+          <div style="font-size:14px;line-height:1.6;color:#191919;">
             ${args.bodyHtml}
           </div>
           ${ctaBlock}
