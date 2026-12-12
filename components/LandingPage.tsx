@@ -81,6 +81,7 @@ export function LandingPage({
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [activeBeat, setActiveBeat] = useState(0);
   const [activeChapter, setActiveChapter] = useState(0);
+  const [scoreDisplay, setScoreDisplay] = useState("8.4");
   const chapterRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
@@ -97,6 +98,28 @@ export function LandingPage({
     const id = setInterval(() => setActiveBeat((b) => (b + 1) % 4), 2400);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      setScoreDisplay("8.4");
+      return;
+    }
+    if (activeBeat < 2) {
+      setScoreDisplay("—");
+      return;
+    }
+    let frame = 0;
+    const totalFrames = 14;
+    const timer = setInterval(() => {
+      frame += 1;
+      const val = (8.4 * (frame / totalFrames)).toFixed(1);
+      setScoreDisplay(frame >= totalFrames ? "8.4" : val);
+      if (frame >= totalFrames) clearInterval(timer);
+    }, 36);
+    return () => clearInterval(timer);
+  }, [activeBeat]);
 
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
@@ -198,7 +221,10 @@ export function LandingPage({
               <span>AI technical interviews with evidence</span>
             </div>
 
-            <h1 className="lp-hero-title">Hire on evidence, not resume claims.</h1>
+            <h1 className="lp-hero-title">
+              Hire on <em>evidence</em>,<br />
+              not resume claims.
+            </h1>
 
             <p className="lp-hero-sub">
               Resume claims, job requirements, live code execution, interviewer notes, and
@@ -234,7 +260,7 @@ export function LandingPage({
             {/* Dominant Visual: Realistic BrieflyPicked Interview Room Preview */}
             <div className="lp-hero-stage" aria-label="BrieflyPicked Interview Room preview">
               <div className={`lp-float-card lp-float-1 ${activeBeat === 0 ? "is-lit" : ""}`}>
-                <CheckCircle2 size={16} color="#0B2A4A" />
+                <CheckCircle2 size={16} color="#E4572E" />
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700 }}>Claim verified</div>
                   <div className="muted text-xs">O(n) hash-map optimization demonstrated</div>
@@ -242,17 +268,17 @@ export function LandingPage({
               </div>
 
               <div className={`lp-float-card lp-float-2 ${activeBeat === 2 ? "is-lit" : ""}`}>
-                <FileCheck2 size={16} color="#0B2A4A" />
+                <FileCheck2 size={16} color="#E4572E" />
                 <div>
                   <div className="mono" style={{ fontSize: 13, fontWeight: 700 }}>
-                    Logic 8.4/10
+                    Logic {scoreDisplay}/10
                   </div>
-                  <div className="muted text-xs">High confidence · Evidence grounded</div>
+                  <div className="muted text-xs">Evidence ready · High confidence</div>
                 </div>
               </div>
 
               <div className={`lp-float-card lp-float-3 ${activeBeat === 1 ? "is-lit" : ""}`}>
-                <Code2 size={16} color="#0B2A4A" />
+                <Code2 size={16} color="#071512" />
                 <div>
                   <div className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
                     4/4 tests passed
@@ -262,7 +288,7 @@ export function LandingPage({
               </div>
 
               <div className={`lp-float-card lp-float-4 ${activeBeat === 3 ? "is-lit" : ""}`}>
-                <UserCheck size={16} color="#0B2A4A" />
+                <UserCheck size={16} color="#E4572E" />
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700 }}>Decision: Advance</div>
                   <div className="muted text-xs">Confirmed by hiring lead</div>
@@ -278,8 +304,8 @@ export function LandingPage({
                   </div>
                   <div className="row" style={{ gap: 8 }}>
                     <span className="badge mono">00:24:18</span>
-                    <span className="badge gold mono">
-                      {activeBeat >= 2 ? "Logic 8.4/10" : "Scoring live"}
+                    <span className="badge ember mono">
+                      {activeBeat >= 2 ? `Logic ${scoreDisplay}/10` : "Scoring live"}
                     </span>
                   </div>
                 </div>
@@ -799,7 +825,7 @@ export function LandingPage({
 
             <div className="grid grid-2">
               <article id="for-agencies" className="card stack" style={{ padding: 28 }}>
-                <Users size={20} color="#0B2A4A" />
+                <Users size={20} color="#071512" />
                 <h3>For hiring agencies</h3>
                 <p className="muted text-sm">
                   Run structured technical rounds for every client without sharing cross-client data.
@@ -816,7 +842,7 @@ export function LandingPage({
               </article>
 
               <article id="for-companies" className="card stack" style={{ padding: 28 }}>
-                <Building2 size={20} color="#0B2A4A" />
+                <Building2 size={20} color="#071512" />
                 <h3>For startups &amp; companies</h3>
                 <p className="muted text-sm">
                   Give every interviewer a clean, repeatable rubric and move strong candidates fast.
@@ -855,11 +881,11 @@ export function LandingPage({
                 <div className="card stack" key={item.title}>
                   <div className="row" style={{ gap: 8 }}>
                     {item.title === "Candidate consent" ? (
-                      <UserCheck size={16} color="#0B2A4A" />
+                      <UserCheck size={16} color="#E4572E" />
                     ) : item.title === "Private resume storage" ? (
-                      <Lock size={16} color="#0B2A4A" />
+                      <Lock size={16} color="#071512" />
                     ) : (
-                      <ShieldCheck size={16} color="#0B2A4A" />
+                      <ShieldCheck size={16} color="#071512" />
                     )}
                     <h3>{item.title}</h3>
                   </div>
@@ -928,7 +954,9 @@ export function LandingPage({
         <div className="lp-container">
           <div className="lp-footer-grid">
             <div className="stack" style={{ gap: 10 }}>
-              <strong style={{ color: "#FFFFFF", fontSize: 16 }}>brieflypicked</strong>
+              <strong style={{ color: "#F5F0E6", fontSize: 18, fontFamily: "var(--font-display)" }}>
+                brieflypicked<span style={{ color: "#E4572E" }}>.</span>
+              </strong>
               <p style={{ margin: 0, fontSize: 13, maxWidth: 280 }}>
                 Evidence-based technical hiring for agencies and engineering teams.
               </p>
