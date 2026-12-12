@@ -2293,12 +2293,16 @@ th {
 @keyframes sectionFadeRise {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
+}
+
+.section-animate {
+  position: relative;
+  z-index: 1;
+  animation: sectionFadeRise 180ms ease-out both;
 }
 
 @keyframes iconGentleIn {

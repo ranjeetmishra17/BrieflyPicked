@@ -2289,7 +2289,7 @@ export default function Home() {
 
           {section === "Interview" && candidate && role && (
             <div key="Interview" className="section-animate stack">
-              <div className="row wrap">
+              <div className="row wrap" style={{ position: "relative", zIndex: 5 }}>
                 <div className="row wrap" style={{ gap: 8 }}>
                   <select
                     className="input"

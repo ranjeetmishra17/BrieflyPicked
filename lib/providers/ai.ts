@@ -161,10 +161,10 @@ async function callProviderJson(
     const initialCandidates = Array.from(
       new Set([
         ...(cachedGeminiModel ? [cachedGeminiModel] : []),
+        "gemini-flash-latest",
         config.model,
         "gemini-2.5-flash",
         "gemini-2.0-flash",
-        "gemini-flash-latest",
       ])
     );
     const tried = new Set<string>();
