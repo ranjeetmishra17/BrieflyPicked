@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { getSupabaseBrowserClient, isDemoMode } from "@/lib/providers/supabase";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -24,19 +22,16 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
 
-    if (isDemoMode()) {
-      router.push("/");
-      return;
-    }
-
     const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      setError("Supabase is not configured. Check your .env.local settings.");
+    if (!supabase || isDemoMode()) {
+      setError(
+        "Authentication is not configured on this deployment. Add NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY), and NEXT_PUBLIC_DEMO_MODE=false in your environment, then redeploy."
+      );
       return;
     }
 
     setLoading(true);
-    const { error: signInError } = await supabase.auth.signInWithPassword({
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
@@ -47,8 +42,13 @@ export default function LoginPage() {
       return;
     }
 
+    if (!data.session && !data.user) {
+      setError("Sign in failed: no active session was returned. Please try again.");
+      return;
+    }
+
     const rawNext = new URLSearchParams(window.location.search).get("next") ?? "/";
-    const safeNext = rawNext.startsWith("/") ? rawNext : "/";
+    const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
     window.location.assign(safeNext);
   }
 

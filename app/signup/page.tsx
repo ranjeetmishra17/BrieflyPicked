@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { getSupabaseBrowserClient, isDemoMode } from "@/lib/providers/supabase";
 
 export default function SignupPage() {
-  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,14 +41,11 @@ export default function SignupPage() {
     setError("");
     setNotice("");
 
-    if (isDemoMode()) {
-      router.push("/");
-      return;
-    }
-
     const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      setError("Supabase is not configured. Check your .env.local settings.");
+    if (!supabase || isDemoMode()) {
+      setError(
+        "Authentication is not configured on this deployment. Add NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY), and NEXT_PUBLIC_DEMO_MODE=false in your environment, then redeploy."
+      );
       return;
     }
 
@@ -72,7 +67,7 @@ export default function SignupPage() {
 
     if (data.session) {
       const rawNext = new URLSearchParams(window.location.search).get("next") ?? "/";
-      const safeNext = rawNext.startsWith("/") ? rawNext : "/";
+      const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
       window.location.assign(safeNext);
       return;
     }

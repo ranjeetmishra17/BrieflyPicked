@@ -25,5 +25,7 @@ export function getSupabaseBrowserClient(required = false): SupabaseClient | nul
 }
 
 export function isDemoMode(): boolean {
-  return process.env.NEXT_PUBLIC_DEMO_MODE !== "false" || !getSupabasePublicConfig();
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") return true;
+  if (!getSupabasePublicConfig()) return true;
+  return false;
 }
