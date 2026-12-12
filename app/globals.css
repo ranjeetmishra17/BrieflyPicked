@@ -1,32 +1,34 @@
 :root {
-  /* Light Professional Design System (White / Warm Light Grey / Action Blue) */
-  --bg: #f4f2ee;
+  /* BrieflyPicked V2 Brand Palette: Cloud / White / Ink / Briefly Blue / Signal Mint */
+  --bg: #f7f8fa;
   --surface: #ffffff;
-  --surface-subtle: #f9f8f6;
-  --surface-hover: #f0eee9;
-  --ink: #191919;
-  --muted: #5e5e5e;
-  --border: #e3e0da;
-  --border-strong: #c9c5bd;
+  --surface-subtle: #f3f5f8;
+  --surface-hover: #eef0f4;
+  --ink: #0b1220;
+  --muted: #5b6472;
+  --border: #e4e7ec;
+  --border-strong: #d0d5dd;
 
-  --blue: #0b5fff;
-  --blue-hover: #0848c7;
-  --blue-soft: #eaf1ff;
+  --blue: #2f6bff;
+  --blue-hover: #1d4ed8;
+  --blue-soft: #eef4ff;
 
-  /* Tiny semantic indicators only */
-  --success: #0f766e;
-  --success-soft: #eef7f6;
-  --danger: #b91c1c;
-  --danger-soft: #fef2f2;
+  /* Signal Mint (verified / passed / completed signals only) */
+  --mint: #18bfa6;
+  --success: #18bfa6;
+  --success-soft: rgba(24, 191, 166, 0.12);
+  --danger: #d92d20;
+  --danger-soft: #fef3f2;
 
   /* Dark code editor surface (code area only) */
-  --editor-bg: #111827;
-  --editor-bar: #1f2937;
-  --editor-border: #374151;
-  --editor-fg: #f9fafb;
-  --editor-muted: #9ca3af;
+  --editor-bg: #0b1220;
+  --editor-bar: #131d31;
+  --editor-border: rgba(255, 255, 255, 0.12);
+  --editor-fg: #f7f8fa;
+  --editor-muted: rgba(247, 248, 250, 0.48);
 
   /* Typography */
+  --font-display: "Manrope", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
@@ -61,12 +63,12 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   color: var(--ink);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   margin: 0;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 h2 { font-size: 17px; }
@@ -109,7 +111,19 @@ textarea:focus-visible {
   min-width: 0;
 }
 
+.logo-mark i {
+  display: block;
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--mint);
+}
+
 .logo-mark {
+  position: relative;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -118,11 +132,10 @@ textarea:focus-visible {
   border-radius: 8px;
   background: var(--blue);
   color: #ffffff;
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 15px;
 }
-
-.logo-mark i { display: none; }
 
 .logo-word {
   font-size: 15px;
@@ -1384,5 +1397,289 @@ th {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* ==========================================================================
+   V2 Product-Story Motion, Blue/Mint Ambient Light & Interactive Strip
+   ========================================================================== */
+.home-nav {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.home-nav.scrolled {
+  box-shadow: 0 4px 18px rgba(11, 18, 32, 0.06);
+}
+
+.home-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  border: 1px solid rgba(47, 107, 255, 0.22);
+  color: var(--blue-hover);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.home-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--mint);
+}
+
+.home-headline {
+  font-family: var(--font-display);
+  font-size: clamp(38px, 4.8vw, 60px);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+}
+
+.evidence-word {
+  color: var(--blue);
+  position: relative;
+  display: inline-block;
+}
+
+.evidence-word::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blue), var(--mint));
+  transform-origin: left center;
+  animation: drawLine 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes drawLine {
+  from { transform: scaleX(0); opacity: 0.4; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+.btn {
+  transition: background 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(47, 107, 255, 0.18);
+}
+
+.btn.secondary:hover:not(:disabled),
+.btn.ghost:hover:not(:disabled) {
+  box-shadow: none;
+}
+
+/* Subtle blue/mint light ONLY behind the hero product preview */
+.preview-stage {
+  position: relative;
+}
+
+.preview-stage::before {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(47, 107, 255, 0.16), transparent 55%),
+    radial-gradient(circle at 86% 78%, rgba(24, 191, 166, 0.16), transparent 52%);
+  filter: blur(22px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.preview-card {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 20px 50px rgba(11, 18, 32, 0.08);
+  transition: border-color 260ms ease, box-shadow 260ms ease;
+}
+
+.preview-item {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  transition: border-color 320ms ease, background 320ms ease, box-shadow 320ms ease;
+}
+
+.preview-item.active-blue {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.08);
+}
+
+.preview-decision {
+  opacity: 0.45;
+  transform: translateY(2px);
+  transition: opacity 380ms ease, transform 380ms ease, background 380ms ease, color 380ms ease;
+}
+
+.preview-decision.ready {
+  opacity: 1;
+  transform: translateY(0);
+  background: var(--success-soft);
+  color: #0b6e60;
+  border: 1px solid rgba(24, 191, 166, 0.35);
+}
+
+.preview-code-line {
+  display: block;
+  opacity: 0.25;
+  transform: translateX(-4px);
+  transition: opacity 280ms ease, transform 280ms ease;
+}
+
+.preview-code-line.shown {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.preview-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.preview-progress-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blue), var(--mint));
+  transition: width 550ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Two restrained gentle floating signal cards */
+.signal-card {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 28px rgba(11, 18, 32, 0.1);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 420ms ease, transform 420ms ease, border-color 300ms ease;
+}
+
+.signal-card.visible {
+  opacity: 1;
+  transform: translateY(0);
+  animation: gentleFloat 5s ease-in-out infinite;
+}
+
+.signal-verified {
+  top: -16px;
+  right: 20px;
+  border-color: rgba(24, 191, 166, 0.45);
+}
+
+.signal-score {
+  bottom: -16px;
+  left: 20px;
+  border-color: rgba(47, 107, 255, 0.35);
+  animation-delay: -2.2s !important;
+}
+
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* Interactive 3-Step Product Strip */
+.steps-interactive {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.step-trigger {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease, background 200ms ease;
+}
+
+.step-trigger:hover {
+  border-color: rgba(47, 107, 255, 0.36);
+  transform: translateY(-1px);
+}
+
+.step-trigger.active {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  box-shadow: 0 8px 24px rgba(47, 107, 255, 0.1);
+}
+
+.step-preview-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  box-shadow: var(--shadow-md);
+}
+
+/* Audience Card Hover Lift + Blue Glow */
+.home-audience-card {
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.home-audience-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(47, 107, 255, 0.45);
+  box-shadow: 0 14px 32px rgba(47, 107, 255, 0.08);
+}
+
+@media (max-width: 959px) {
+  .steps-interactive {
+    grid-template-columns: 1fr;
+  }
+
+  .signal-card {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-card.visible,
+  .evidence-word::after {
+    animation: none !important;
   }
 }
