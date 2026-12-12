@@ -179,17 +179,19 @@ async function callProviderJson(
       tried.add(candidateModel);
 
       const useThinkingOff = candidateModel.includes("2.5-flash");
+      const startedAt = Date.now();
+      console.info(`[GEMINI TRY] model=${candidateModel} promptChars=${promptText.length}`);
       const makeRequest = async (includeThinkingConfig: boolean) =>
         fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(45_000),
+            signal: AbortSignal.timeout(15_000),
             body: JSON.stringify({
               generationConfig: {
                 temperature: 0.2,
-                maxOutputTokens: 1600,
+                maxOutputTokens: 1200,
                 responseMimeType: "application/json",
                 ...(includeThinkingConfig ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
               },
@@ -199,9 +201,19 @@ async function callProviderJson(
           }
         );
 
-      let res = await makeRequest(useThinkingOff);
+      let res: Response;
+      try {
+        res = await makeRequest(useThinkingOff);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "timeout";
+        console.warn(`[GEMINI FAIL] model=${candidateModel} ms=${Date.now() - startedAt} err=${msg}`);
+        lastDetail = `${candidateModel}: ${msg}`;
+        continue;
+      }
+      console.info(`[GEMINI STATUS] model=${candidateModel} status=${res.status} ms=${Date.now() - startedAt}`);
       if (res.status === 400 && useThinkingOff) {
         res = await makeRequest(false);
+        console.info(`[GEMINI RETRY_NO_THINK] model=${candidateModel} status=${res.status} ms=${Date.now() - startedAt}`);
       }
       if (res.status === 404) {
         lastStatus = 404;
