@@ -179,6 +179,34 @@ export default function Home() {
   const [startingSession, setStartingSession] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(false);
   const [savingCandidate, setSavingCandidate] = useState(false);
+  const [actionBanner, setActionBanner] = useState("");
+
+  function recordActionClick(action: string) {
+    const stamp = new Date().toLocaleTimeString();
+    setActionBanner(`Clicked: ${action} at ${stamp}`);
+    const payload = {
+      action,
+      liveMode,
+      hasWorkspaceId: Boolean(activeWorkspaceId),
+      hasCandidateId: Boolean(candidate?.id),
+      hasSessionId: Boolean(activeSession?.id),
+      hasRoleId: Boolean(role?.id),
+      isCompleted: isSessionCompleted,
+    };
+    console.info("[ACTION CLICK]", payload);
+    if (liveMode) {
+      try {
+        void fetch("/api/debug/action-click", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          keepalive: true,
+        });
+      } catch {
+        // Non-blocking diagnostic beacon
+      }
+    }
+  }
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSessionPatchRef = useRef<{
     notes?: string;
@@ -598,8 +626,13 @@ export default function Home() {
   }
 
   async function startNewSessionForCandidate() {
-    if (!liveMode || !activeWorkspaceId || !candidate) {
-      setError("Select a candidate first to start a new session.");
+    recordActionClick("new-session");
+    if (!liveMode) {
+      setError("New session is available in live mode only.");
+      return;
+    }
+    if (!activeWorkspaceId || !candidate) {
+      setError(`Cannot start session: workspace=${Boolean(activeWorkspaceId)}, candidate=${Boolean(candidate)}.`);
       return;
     }
     setError("");
@@ -630,8 +663,13 @@ export default function Home() {
   }
 
   async function requestInterviewerVideoJoin() {
-    if (!liveMode || !activeWorkspaceId || !candidate) {
-      setError("Select a candidate first before opening the video room.");
+    recordActionClick("video-room");
+    if (!liveMode) {
+      setError("Video room is available in live mode only.");
+      return;
+    }
+    if (!activeWorkspaceId || !candidate) {
+      setError(`Cannot open video room: workspace=${Boolean(activeWorkspaceId)}, candidate=${Boolean(candidate)}.`);
       return;
     }
     setError("");
@@ -694,6 +732,7 @@ export default function Home() {
   }
 
   async function runInterviewCodeTests() {
+    recordActionClick("run-tests");
     if (liveMode && isSessionCompleted) {
       setError("This session is completed and immutable. Click 'New session' to run tests again.");
       return;
@@ -971,8 +1010,9 @@ export default function Home() {
   }
 
   async function createGuestInterviewLink() {
+    recordActionClick("candidate-invite");
     if (!activeWorkspaceId || !candidate) {
-      setError("Select a candidate first before generating an invite link.");
+      setError(`Cannot create invite: workspace=${Boolean(activeWorkspaceId)}, candidate=${Boolean(candidate)}.`);
       return;
     }
     setError("");
@@ -1087,8 +1127,9 @@ export default function Home() {
   }
 
   async function createReport() {
+    recordActionClick("generate-report");
     if (!candidate || !role) {
-      setError("Select a candidate and role first.");
+      setError(`Cannot generate report: candidate=${Boolean(candidate)}, role=${Boolean(role)}.`);
       return;
     }
     if (liveMode && activeWorkspaceId) {
@@ -1406,6 +1447,7 @@ export default function Home() {
       return (
         <button
           type="button"
+          data-testid="generate-report"
           className="btn"
           disabled={generatingReport}
           onClick={() => void createReport()}
@@ -2301,6 +2343,7 @@ export default function Home() {
                   {liveMode && (
                     <button
                       type="button"
+                      data-testid="video-room"
                       className="btn secondary sm"
                       disabled={joiningVideo}
                       onClick={() => void requestInterviewerVideoJoin()}
@@ -2323,6 +2366,7 @@ export default function Home() {
                   {liveMode && isSessionCompleted && (
                     <button
                       type="button"
+                      data-testid="new-session"
                       className="btn secondary sm"
                       disabled={startingSession}
                       onClick={() => void startNewSessionForCandidate()}
@@ -2333,6 +2377,7 @@ export default function Home() {
                   {liveMode ? (
                     <button
                       type="button"
+                      data-testid="candidate-invite"
                       className="btn secondary sm"
                       disabled={creatingInvite}
                       onClick={() => void createGuestInterviewLink()}
@@ -2387,6 +2432,15 @@ export default function Home() {
                     This interview session is completed and its evidence snapshot is locked. Click{" "}
                     <strong>New session</strong> above to run another round or edit code/notes.
                   </span>
+                </div>
+              )}
+
+              {actionBanner && (
+                <div className="notice row wrap" role="status" data-testid="action-banner">
+                  <span className="text-xs mono">{actionBanner}</span>
+                  <button type="button" className="btn ghost sm" onClick={() => setActionBanner("")}>
+                    Clear
+                  </button>
                 </div>
               )}
 
@@ -2520,6 +2574,7 @@ export default function Home() {
                   <div className="row wrap" style={{ justifyContent: "flex-start", gap: 8 }}>
                     <button
                       type="button"
+                      data-testid="run-tests"
                       className="btn"
                       disabled={runningTests || (liveMode && isSessionCompleted)}
                       onClick={() => void runInterviewCodeTests()}
