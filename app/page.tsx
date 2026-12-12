@@ -1273,6 +1273,7 @@ export default function Home() {
       );
     }
     if (section === "Interview") {
+      if (!candidate || !role) return null;
       return (
         <button type="button" className="btn" onClick={createReport}>
           <ClipboardList size={16} />
@@ -1456,7 +1457,16 @@ export default function Home() {
             <span className="mobile-brand-mark">
               <Logo compact />
             </span>
-            <h1 className="header-title">{section}</h1>
+            <div className="header-title-text">
+              <h1 className="header-title">{section}</h1>
+              <p className="header-subtitle">
+                {section === "Pipeline" && "Track candidates from application to offer."}
+                {section === "Interview" && "Run technical rounds with live code and structured notes."}
+                {section === "Reports" && "Review evidence-based evaluations and record hiring decisions."}
+                {section === "Offers" && "Draft, send, and track candidate offers."}
+                {section === "Workspace" && "Manage workspace mode, clients, team roles, and integrations."}
+              </p>
+            </div>
           </div>
 
           <div className="header-actions">
@@ -1524,55 +1534,117 @@ export default function Home() {
             <div key="Pipeline" className="section-animate stack">
               <div className="metrics-strip" aria-label="Pipeline summary">
                 <div className="metric-tile">
-                  <span className="muted text-xs">Candidates</span>
-                  <span className="metric-value">{state.candidates.length}</span>
-                </div>
-                <div className="metric-tile">
-                  <span className="muted text-xs">Technical round</span>
-                  <span className="metric-value">
-                    {state.candidates.filter((c) => c.stage === "Technical").length}
+                  <div className="metric-tile-meta">
+                    <span className="muted text-xs">Candidates</span>
+                    <span className="metric-value">{state.candidates.length}</span>
+                  </div>
+                  <span className="metric-tile-icon" aria-hidden="true">
+                    <LayoutDashboard size={16} />
                   </span>
                 </div>
                 <div className="metric-tile">
-                  <span className="muted text-xs">Reports</span>
-                  <span className="metric-value">{state.reports.length}</span>
+                  <div className="metric-tile-meta">
+                    <span className="muted text-xs">Technical round</span>
+                    <span className="metric-value">
+                      {state.candidates.filter((c) => c.stage === "Technical").length}
+                    </span>
+                  </div>
+                  <span className="metric-tile-icon" aria-hidden="true">
+                    <Video size={16} />
+                  </span>
                 </div>
                 <div className="metric-tile">
-                  <span className="muted text-xs">Offers</span>
-                  <span className="metric-value">{state.offers.length}</span>
+                  <div className="metric-tile-meta">
+                    <span className="muted text-xs">Reports</span>
+                    <span className="metric-value">{state.reports.length}</span>
+                  </div>
+                  <span className="metric-tile-icon" aria-hidden="true">
+                    <ClipboardList size={16} />
+                  </span>
+                </div>
+                <div className="metric-tile">
+                  <div className="metric-tile-meta">
+                    <span className="muted text-xs">Offers</span>
+                    <span className="metric-value">{state.offers.length}</span>
+                  </div>
+                  <span className="metric-tile-icon" aria-hidden="true">
+                    <FileCheck2 size={16} />
+                  </span>
                 </div>
               </div>
 
-              <div className="row wrap">
+              {state.candidates.length === 0 && (
+                <section className="checklist-card" aria-label="Getting started">
+                  <div className="row wrap">
+                    <h2>Get started with your pipeline</h2>
+                    <span className="muted text-xs">4 quick steps to your first evidence report</span>
+                  </div>
+                  <div className="checklist-grid">
+                    <div className={`checklist-step ${state.roles.length > 0 ? "done" : ""}`}>
+                      <span className="checklist-num">
+                        {state.roles.length > 0 ? <Check size={12} /> : "1"}
+                      </span>
+                      <span>Create a role</span>
+                    </div>
+                    <div className={`checklist-step ${state.candidates.length > 0 ? "done" : ""}`}>
+                      <span className="checklist-num">
+                        {state.candidates.length > 0 ? <Check size={12} /> : "2"}
+                      </span>
+                      <span>Add a candidate</span>
+                    </div>
+                    <div className={`checklist-step ${state.reports.length > 0 ? "done" : ""}`}>
+                      <span className="checklist-num">
+                        {state.reports.length > 0 ? <Check size={12} /> : "3"}
+                      </span>
+                      <span>Start technical interview</span>
+                    </div>
+                    <div className={`checklist-step ${state.offers.length > 0 ? "done" : ""}`}>
+                      <span className="checklist-num">
+                        {state.offers.length > 0 ? <Check size={12} /> : "4"}
+                      </span>
+                      <span>Review evidence report</span>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              <div className="pipeline-toolbar">
                 <div className="filter-bar" role="tablist" aria-label="Pipeline view">
                   <button
                     type="button"
                     className={`filter-pill ${pipelineTab === "candidates" ? "active" : ""}`}
                     onClick={() => setPipelineTab("candidates")}
                   >
-                    Candidates ({state.candidates.length})
+                    Candidates<span className="pill-count">{state.candidates.length}</span>
                   </button>
                   <button
                     type="button"
                     className={`filter-pill ${pipelineTab === "roles" ? "active" : ""}`}
                     onClick={() => setPipelineTab("roles")}
                   >
-                    Roles &amp; JD ({state.roles.length})
+                    Roles &amp; JD<span className="pill-count">{state.roles.length}</span>
                   </button>
                 </div>
 
                 {pipelineTab === "candidates" && (
                   <div className="filter-bar" role="tablist" aria-label="Filter by stage">
-                    {(["All", ...stages] as const).map((stage) => (
-                      <button
-                        key={stage}
-                        type="button"
-                        className={`filter-pill ${stageFilter === stage ? "active" : ""}`}
-                        onClick={() => setStageFilter(stage)}
-                      >
-                        {stage}
-                      </button>
-                    ))}
+                    {(["All", ...stages] as const).map((stage) => {
+                      const count =
+                        stage === "All"
+                          ? state.candidates.length
+                          : state.candidates.filter((c) => c.stage === stage).length;
+                      return (
+                        <button
+                          key={stage}
+                          type="button"
+                          className={`filter-pill ${stageFilter === stage ? "active" : ""}`}
+                          onClick={() => setStageFilter(stage)}
+                        >
+                          {stage}
+                          {count > 0 && <span className="pill-count">{count}</span>}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1658,15 +1730,51 @@ export default function Home() {
               {pipelineTab === "candidates" ? (
                 <section className="card" style={{ padding: 0, overflow: "hidden" }}>
                   {filteredCandidates.length === 0 ? (
-                    <div className="empty-state" style={{ margin: 16 }}>
-                      <span>No candidates in {stageFilter} stage.</span>
-                      <button
-                        type="button"
-                        className="btn secondary sm"
-                        onClick={() => setStageFilter("All")}
-                      >
-                        Show all stages
-                      </button>
+                    <div className="empty-state">
+                      <span className="empty-icon-wrap" aria-hidden="true">
+                        <LayoutDashboard size={20} />
+                      </span>
+                      <div className="empty-title">
+                        {state.candidates.length === 0
+                          ? "No candidates yet"
+                          : `No candidates in ${stageFilter}`}
+                      </div>
+                      <p className="empty-copy">
+                        {state.candidates.length === 0
+                          ? "Create a role and add your first candidate to start tracking technical rounds and evidence reports."
+                          : "Switch back to all stages to see everyone in this workspace."}
+                      </p>
+                      <div className="empty-actions">
+                        {state.candidates.length === 0 ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn sm"
+                              onClick={() => {
+                                setPipelineTab("candidates");
+                                setShowAddCandidate(true);
+                              }}
+                            >
+                              <Plus size={15} /> Add candidate
+                            </button>
+                            <button
+                              type="button"
+                              className="btn secondary sm"
+                              onClick={() => setPipelineTab("roles")}
+                            >
+                              Create role
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn secondary sm"
+                            onClick={() => setStageFilter("All")}
+                          >
+                            Show all stages
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <>
@@ -1983,10 +2091,18 @@ export default function Home() {
 
           {section === "Interview" && (!candidate || !role) && (
             <div key="Interview-empty" className="section-animate card empty-state">
-              <span>Add a role and candidate in Pipeline before starting an interview room.</span>
-              <button type="button" className="btn secondary sm" onClick={() => setSection("Pipeline")}>
-                Go to Pipeline
-              </button>
+              <span className="empty-icon-wrap" aria-hidden="true">
+                <Video size={20} />
+              </span>
+              <div className="empty-title">No interview ready yet</div>
+              <p className="empty-copy">
+                Add a role and candidate in Pipeline to launch a live technical interview room with code, tests, and rubric scoring.
+              </p>
+              <div className="empty-actions">
+                <button type="button" className="btn sm" onClick={() => setSection("Pipeline")}>
+                  Go to Pipeline
+                </button>
+              </div>
             </div>
           )}
 
@@ -2278,14 +2394,18 @@ export default function Home() {
             <div key="Reports" className="section-animate stack">
               {state.reports.length === 0 ? (
                 <div className="card empty-state">
-                  <span>No reports yet. Complete an interview round to generate one.</span>
-                  <button
-                    type="button"
-                    className="btn secondary sm"
-                    onClick={() => setSection("Interview")}
-                  >
-                    Open Interview Room
-                  </button>
+                  <span className="empty-icon-wrap" aria-hidden="true">
+                    <ClipboardList size={20} />
+                  </span>
+                  <div className="empty-title">No reports yet</div>
+                  <p className="empty-copy">
+                    Complete a technical interview round to generate an evidence-based evaluation report with scores and recommendations.
+                  </p>
+                  <div className="empty-actions">
+                    <button type="button" className="btn sm" onClick={() => setSection("Interview")}>
+                      Open Interview Room
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -2620,14 +2740,22 @@ export default function Home() {
               <section className="card offer-list-card">
                 {state.offers.length === 0 ? (
                   <div className="empty-state">
-                    <span>No offer drafts yet.</span>
-                    <button
-                      type="button"
-                      className="btn secondary sm"
-                      onClick={() => setShowAddOffer(true)}
-                    >
-                      Create first offer
-                    </button>
+                    <span className="empty-icon-wrap" aria-hidden="true">
+                      <FileCheck2 size={20} />
+                    </span>
+                    <div className="empty-title">No offers yet</div>
+                    <p className="empty-copy">
+                      Create an offer draft with compensation, target start date, and expiry to share with a candidate.
+                    </p>
+                    <div className="empty-actions">
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => setShowAddOffer(true)}
+                      >
+                        Create first offer
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div>
@@ -2764,24 +2892,24 @@ export default function Home() {
           )}
 
           {section === "Workspace" && (
-            <div key="Workspace" className="section-animate grid grid-2">
+            <div key="Workspace" className="section-animate workspace-grid">
               <div className="stack">
                 <section className="card stack">
                   <h2>Workspace mode</h2>
                   <p className="muted" style={{ fontSize: 13 }}>
                     Agency mode enables the client layer. Company mode hires directly.
                   </p>
-                  <div className="row wrap" style={{ justifyContent: "flex-start" }}>
+                  <div className="segmented" role="group" aria-label="Workspace mode">
                     <button
                       type="button"
-                      className={state.workspace.type === "agency" ? "btn" : "btn secondary"}
+                      className={state.workspace.type === "agency" ? "active" : ""}
                       onClick={() => setWorkspaceType("agency")}
                     >
                       Hiring agency
                     </button>
                     <button
                       type="button"
-                      className={state.workspace.type === "company" ? "btn" : "btn secondary"}
+                      className={state.workspace.type === "company" ? "active" : ""}
                       onClick={() => setWorkspaceType("company")}
                     >
                       Startup / company
