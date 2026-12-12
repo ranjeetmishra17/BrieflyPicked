@@ -2341,6 +2341,24 @@ export default function Home() {
                 </div>
               )}
 
+              {error && (
+                <div className="auth-error" role="alert" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                  <span className="text-xs">{error}</span>
+                  <button type="button" className="btn ghost sm" onClick={() => setError("")}>
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
+              {message && !error && (
+                <div className="notice row wrap" role="status">
+                  <span className="text-xs">{message}</span>
+                  <button type="button" className="btn ghost sm" onClick={() => setMessage("")}>
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
               {liveMode && guestLinkInfo && (
                 <div className="notice row wrap">
                   <span className="text-xs" style={{ wordBreak: "break-all" }}>

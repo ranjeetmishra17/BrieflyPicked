@@ -48,7 +48,14 @@ export async function POST(
     );
   }
 
-  const result = await executeInSandbox({ language, code });
+  let result: Awaited<ReturnType<typeof executeInSandbox>>;
+  try {
+    result = await executeInSandbox({ language, code });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Sandbox execution failed.";
+    console.error("[CODE EXECUTION FAILED]", msg);
+    return NextResponse.json({ error: msg.slice(0, 260) }, { status: 502 });
+  }
   if (!result.configured) {
     return NextResponse.json(result);
   }

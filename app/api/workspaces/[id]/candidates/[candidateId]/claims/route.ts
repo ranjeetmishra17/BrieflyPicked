@@ -45,11 +45,18 @@ export async function POST(
     .eq("workspace_id", workspaceId)
     .maybeSingle();
 
-  const extraction = await extractResumeClaims({
-    resumeText,
-    roleTitle: roleRow?.title ?? undefined,
-    roleSkills: roleRow?.skills ?? [],
-  });
+  let extraction: Awaited<ReturnType<typeof extractResumeClaims>>;
+  try {
+    extraction = await extractResumeClaims({
+      resumeText,
+      roleTitle: roleRow?.title ?? undefined,
+      roleSkills: roleRow?.skills ?? [],
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Resume claim extraction failed.";
+    console.error("[CLAIMS EXTRACTION FAILED]", msg);
+    return NextResponse.json({ error: msg.slice(0, 260) }, { status: 502 });
+  }
 
   const { data: updated, error } = await ctx.supabase
     .from("candidates")

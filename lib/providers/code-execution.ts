@@ -169,9 +169,14 @@ export async function executeInSandbox(args: {
   const sourceCode = buildTestHarness(args.language, args.code);
 
   if (config.provider === "piston") {
-    const res = await fetch(`${config.apiUrl}/api/v2/execute`, {
+    const executeUrl = config.apiUrl.endsWith("/piston")
+      ? `${config.apiUrl}/execute`
+      : config.apiUrl.endsWith("/execute")
+        ? config.apiUrl
+        : `${config.apiUrl}/api/v2/execute`;
+    const res = await fetch(executeUrl, {
       method: "POST",
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(10000),
       headers: {
         "Content-Type": "application/json",
         ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
@@ -185,7 +190,11 @@ export async function executeInSandbox(args: {
       }),
     });
     if (!res.ok) {
-      throw new Error(`Piston execution service error (${res.status})`);
+      const errBody = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      const detail = errBody.message || errBody.error || "";
+      throw new Error(
+        `Piston execution error (${res.status})${detail ? `: ${detail.slice(0, 220)}` : ""}`
+      );
     }
     const payload = (await res.json()) as {
       run?: { stdout?: string; stderr?: string; signal?: string; code?: number };

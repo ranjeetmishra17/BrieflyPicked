@@ -60,7 +60,14 @@ export async function POST(
     return NextResponse.json({ error: "This interview session is completed." }, { status: 409 });
   }
 
-  const result = await executeInSandbox({ language, code });
+  let result: Awaited<ReturnType<typeof executeInSandbox>>;
+  try {
+    result = await executeInSandbox({ language, code });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Sandbox execution failed.";
+    console.error("[GUEST CODE EXECUTION FAILED]", msg);
+    return NextResponse.json({ error: msg.slice(0, 260) }, { status: 502 });
+  }
   if (!result.configured) {
     return NextResponse.json(result);
   }
