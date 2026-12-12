@@ -173,6 +173,8 @@ export default function Home() {
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [joiningVideo, setJoiningVideo] = useState(false);
   const [runningTests, setRunningTests] = useState(false);
+  const [startingSession, setStartingSession] = useState(false);
+  const [generatingReport, setGeneratingReport] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSessionPatchRef = useRef<{
     notes?: string;
@@ -592,25 +594,35 @@ export default function Home() {
   }
 
   async function startNewSessionForCandidate() {
-    if (!liveMode || !activeWorkspaceId || !candidate) return;
-    setError("");
-    const res = await fetch(`/api/workspaces/${activeWorkspaceId}/sessions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ candidateId: candidate.id, forceNew: true }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      session?: InterviewSession;
-      error?: string;
-    };
-    if (!res.ok || !data.session) {
-      setError(data.error ?? "Failed to start new interview session.");
+    if (!liveMode || !activeWorkspaceId || !candidate) {
+      setError("Select a candidate first to start a new session.");
       return;
     }
-    setSessions((prev) => [data.session!, ...prev]);
-    applySessionToRoom(data.session);
-    setVideoInfo(null);
-    setMessage("New interview session started.");
+    setError("");
+    setStartingSession(true);
+    try {
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/sessions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ candidateId: candidate.id, forceNew: true }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        session?: InterviewSession;
+        error?: string;
+      };
+      if (!res.ok || !data.session) {
+        setError(data.error ?? "Failed to start new interview session.");
+        return;
+      }
+      setSessions((prev) => [data.session!, ...prev]);
+      applySessionToRoom(data.session);
+      setVideoInfo(null);
+      setMessage("New interview session started.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to start new interview session.");
+    } finally {
+      setStartingSession(false);
+    }
   }
 
   async function requestInterviewerVideoJoin() {
@@ -1039,46 +1051,57 @@ export default function Home() {
   }
 
   async function createReport() {
-    if (!candidate || !role) return;
+    if (!candidate || !role) {
+      setError("Select a candidate and role first.");
+      return;
+    }
     if (liveMode && activeWorkspaceId) {
       setError("");
-      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/reports`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          candidateId: candidate.id,
-          sessionId: activeSession?.id,
-          rubric,
-          tests,
-          notes,
-          code,
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        report?: DemoState["reports"][number];
-        error?: string;
-      };
-      if (!res.ok || !data.report) {
-        setError(data.error ?? "Failed to generate report.");
+      setGeneratingReport(true);
+      try {
+        const res = await fetch(`/api/workspaces/${activeWorkspaceId}/reports`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            candidateId: candidate.id,
+            sessionId: activeSession?.id,
+            rubric,
+            tests,
+            notes,
+            code,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          report?: DemoState["reports"][number];
+          error?: string;
+        };
+        if (!res.ok || !data.report) {
+          setError(data.error ?? `Report generation failed (HTTP ${res.status}).`);
+          return;
+        }
+        if (activeSession?.id) {
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === activeSession.id
+                ? { ...s, status: "completed", codeSnapshot: code, notes, rubric, testResults: tests }
+                : s
+            )
+          );
+        }
+        setState((current) => ({
+          ...current,
+          reports: [data.report!, ...current.reports],
+        }));
+        setActiveReportId(data.report.id);
+        setSection("Reports");
+        setMessage("Evidence report generated. Human decision is required.");
         return;
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Failed to generate report.");
+        return;
+      } finally {
+        setGeneratingReport(false);
       }
-      if (activeSession?.id) {
-        setSessions((prev) =>
-          prev.map((s) =>
-            s.id === activeSession.id
-              ? { ...s, status: "completed", codeSnapshot: code, notes, rubric, testResults: tests }
-              : s
-          )
-        );
-      }
-      setState((current) => ({
-        ...current,
-        reports: [data.report!, ...current.reports],
-      }));
-      setActiveReportId(data.report.id);
-      setSection("Reports");
-      setMessage("Evidence report generated. Human decision is required.");
-      return;
     }
 
     const report = generateDemoReport({
@@ -1345,9 +1368,14 @@ export default function Home() {
     if (section === "Interview") {
       if (!candidate || !role) return null;
       return (
-        <button type="button" className="btn" onClick={createReport}>
+        <button
+          type="button"
+          className="btn"
+          disabled={generatingReport}
+          onClick={() => void createReport()}
+        >
           <ClipboardList size={16} />
-          <span>Generate report</span>
+          <span>{generatingReport ? "Generating..." : "Generate report"}</span>
         </button>
       );
     }
@@ -2255,9 +2283,10 @@ export default function Home() {
                     <button
                       type="button"
                       className="btn secondary sm"
+                      disabled={startingSession}
                       onClick={() => void startNewSessionForCandidate()}
                     >
-                      New session
+                      {startingSession ? "Starting..." : "New session"}
                     </button>
                   )}
                   {liveMode ? (

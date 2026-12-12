@@ -135,15 +135,25 @@ export async function POST(
     finalizedSessionId = sessionRow?.id ?? null;
   }
 
-  const generated = await generateLogicReport({
-    workspaceId,
-    candidate,
-    role,
-    rubric: effectiveRubric,
-    tests: effectiveTests,
-    notes: effectiveNotes,
-    codeSnapshot: effectiveCode,
-  });
+  let generated: Awaited<ReturnType<typeof generateLogicReport>>;
+  try {
+    generated = await generateLogicReport({
+      workspaceId,
+      candidate,
+      role,
+      rubric: effectiveRubric,
+      tests: effectiveTests,
+      notes: effectiveNotes,
+      codeSnapshot: effectiveCode,
+    });
+  } catch (err: unknown) {
+    const rawMsg = err instanceof Error ? err.message : "AI report generation failed.";
+    console.error("[REPORT GENERATION FAILED]", rawMsg);
+    return NextResponse.json(
+      { error: rawMsg.slice(0, 240) },
+      { status: 502 }
+    );
+  }
 
   const { data: reportRow, error: reportError } = await ctx.supabase
     .from("reports")

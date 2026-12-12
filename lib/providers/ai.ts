@@ -118,14 +118,43 @@ async function callProviderJson(
     return { json: JSON.parse(text) as Record<string, unknown>, model: config.model };
   }
 
-  // Gemini (with timeout, 404 model fallback, and single JSON-repair retry)
+  // Gemini (with timeout, dynamic model discovery on 404, and single JSON-repair retry)
+  async function discoverGeminiFlashModels(): Promise<string[]> {
+    try {
+      const listRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+        { signal: AbortSignal.timeout(10_000) }
+      );
+      if (!listRes.ok) return [];
+      const data = (await listRes.json()) as {
+        models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+      };
+      const eligible = (data.models ?? [])
+        .filter((m) => (m.supportedGenerationMethods ?? []).includes("generateContent"))
+        .map((m) => (m.name ?? "").replace(/^models\//, ""))
+        .filter((n) => n.length > 0 && !n.includes("embedding") && !n.includes("tts") && !n.includes("image"));
+      const flash = eligible.filter((n) => n.includes("flash"));
+      return [...flash, ...eligible.filter((n) => !n.includes("flash"))].slice(0, 6);
+    } catch {
+      return [];
+    }
+  }
+
   async function requestGemini(promptText: string): Promise<{ text: string; modelUsed: string }> {
-    const candidates = Array.from(
-      new Set([config.model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest"])
+    const initialCandidates = Array.from(
+      new Set([config.model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"])
     );
+    const tried = new Set<string>();
+    const queue = [...initialCandidates];
+    let discovered = false;
     let lastStatus = 0;
     let lastDetail = "";
-    for (const candidateModel of candidates) {
+
+    while (queue.length > 0) {
+      const candidateModel = queue.shift()!;
+      if (tried.has(candidateModel)) continue;
+      tried.add(candidateModel);
+
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -145,11 +174,18 @@ async function callProviderJson(
       if (res.status === 404) {
         lastStatus = 404;
         lastDetail = `model ${candidateModel} not found`;
+        if (!discovered) {
+          discovered = true;
+          const found = await discoverGeminiFlashModels();
+          for (const m of found) {
+            if (!tried.has(m)) queue.push(m);
+          }
+        }
         continue;
       }
       if (!res.ok) {
-        const body = await res.json().catch(() => ({})) as { error?: { message?: string } };
-        const msg = body.error?.message ? `: ${body.error.message.slice(0, 140)}` : "";
+        const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        const msg = body.error?.message ? `: ${body.error.message.slice(0, 180)}` : "";
         throw new Error(`Gemini request failed (${res.status})${msg}`);
       }
       const payload = (await res.json()) as {
@@ -160,7 +196,9 @@ async function callProviderJson(
         modelUsed: candidateModel,
       };
     }
-    throw new Error(`Gemini request failed (${lastStatus || 404}): ${lastDetail || "No supported Gemini model found"}`);
+    throw new Error(
+      `Gemini request failed (${lastStatus || 404}): ${lastDetail || "No supported Gemini model found"}`
+    );
   }
 
   const first = await requestGemini(userPrompt);
