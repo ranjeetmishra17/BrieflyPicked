@@ -3,6 +3,7 @@
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, Code2, Mic, Play } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
+import { LiveKitRoomPanel } from "@/components/LiveKitRoomPanel";
 import { Logo } from "@/components/Logo";
 import { starterCode } from "@/lib/demo-data";
 import { runTwoSumTests } from "@/lib/code-runner";
@@ -24,6 +25,8 @@ type InviteMeta = {
 type VideoState = {
   configured: boolean;
   roomName: string;
+  serverUrl?: string | null;
+  token?: string | null;
   recordingActive: boolean;
   setupHint?: string;
 };
@@ -391,6 +394,18 @@ export default function CandidateInterviewPage({ params }: { params: Promise<{ t
                   <div className="notice" role="alert">
                     {saveError || "Unable to save your latest changes."}
                   </div>
+                )}
+
+                {videoState?.configured && videoState.serverUrl && videoState.token && !isCompleted && (
+                  <LiveKitRoomPanel
+                    serverUrl={videoState.serverUrl}
+                    token={videoState.token}
+                    roomName={videoState.roomName}
+                    recordingActive={videoState.recordingActive}
+                    onLeave={() =>
+                      setVideoState((prev) => (prev ? { ...prev, token: null } : null))
+                    }
+                  />
                 )}
 
                 <div className="notice row wrap" style={{ gap: 8 }}>

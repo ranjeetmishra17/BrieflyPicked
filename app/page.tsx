@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
 import { LandingPage } from "@/components/LandingPage";
+import { LiveKitRoomPanel } from "@/components/LiveKitRoomPanel";
 import { Logo } from "@/components/Logo";
 import { demoState, starterCode } from "@/lib/demo-data";
 import { runTwoSumTests } from "@/lib/code-runner";
@@ -165,6 +166,8 @@ export default function Home() {
   const [videoInfo, setVideoInfo] = useState<{
     configured: boolean;
     roomName: string;
+    serverUrl?: string | null;
+    token?: string | null;
     recordingActive: boolean;
     setupHint?: string;
   } | null>(null);
@@ -175,6 +178,7 @@ export default function Home() {
   const [runningTests, setRunningTests] = useState(false);
   const [startingSession, setStartingSession] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(false);
+  const [savingCandidate, setSavingCandidate] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSessionPatchRef = useRef<{
     notes?: string;
@@ -626,20 +630,41 @@ export default function Home() {
   }
 
   async function requestInterviewerVideoJoin() {
-    if (!liveMode || !activeWorkspaceId || !activeSession?.id) {
-      setError("Create or start an interview session first before opening the video room.");
+    if (!liveMode || !activeWorkspaceId || !candidate) {
+      setError("Select a candidate first before opening the video room.");
       return;
     }
     setError("");
     setJoiningVideo(true);
     try {
+      let targetSessionId = activeSession?.id;
+      if (!targetSessionId) {
+        const sRes = await fetch(`/api/workspaces/${activeWorkspaceId}/sessions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ candidateId: candidate.id }),
+        });
+        const sData = (await sRes.json().catch(() => ({}))) as {
+          session?: InterviewSession;
+          error?: string;
+        };
+        if (!sRes.ok || !sData.session) {
+          setError(sData.error ?? "Could not initialize interview session for video.");
+          return;
+        }
+        setSessions((prev) => [sData.session!, ...prev.filter((s) => s.id !== sData.session!.id)]);
+        setActiveSessionId(sData.session.id);
+        targetSessionId = sData.session.id;
+      }
       const res = await fetch(
-        `/api/workspaces/${activeWorkspaceId}/sessions/${activeSession.id}/video`,
+        `/api/workspaces/${activeWorkspaceId}/sessions/${targetSessionId}/video`,
         { method: "POST" }
       );
       const data = (await res.json().catch(() => ({}))) as {
         configured?: boolean;
         roomName?: string;
+        serverUrl?: string | null;
+        token?: string | null;
         recordingActive?: boolean;
         setupHint?: string;
         error?: string;
@@ -650,13 +675,15 @@ export default function Home() {
       }
       setVideoInfo({
         configured: Boolean(data.configured),
-        roomName: data.roomName ?? `bp-session-${activeSession.id}`,
+        roomName: data.roomName ?? `bp-session-${targetSessionId}`,
+        serverUrl: data.serverUrl ?? null,
+        token: data.token ?? null,
         recordingActive: Boolean(data.recordingActive),
         setupHint: data.setupHint,
       });
       setMessage(
         data.configured
-          ? `LiveKit room ${data.roomName ?? `bp-session-${activeSession.id}`} is ready.`
+          ? `LiveKit room ${data.roomName ?? `bp-session-${targetSessionId}`} is ready.`
           : "Video room requires LiveKit configuration."
       );
     } catch (err: unknown) {
@@ -835,6 +862,7 @@ export default function Home() {
   }
 
   async function addCandidate() {
+    if (savingCandidate) return;
     const targetRoleId = newCandidate.roleId || state.roles[0]?.id;
     if (!newCandidate.name.trim() || !newCandidate.email.trim() || !targetRoleId) {
       setError("Provide candidate name, email, and role (create a role first if none exist).");
@@ -847,48 +875,56 @@ export default function Home() {
       .filter(Boolean);
 
     if (liveMode && activeWorkspaceId) {
-      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/candidates`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newCandidate.name.trim(),
-          email: newCandidate.email.trim(),
-          roleId: targetRoleId,
-          resumeClaims: claims,
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { candidate?: Candidate; error?: string };
-      if (!res.ok || !data.candidate) {
-        setError(data.error ?? "Failed to add candidate.");
-        return;
-      }
-      let savedCandidate = data.candidate;
-      if (resumeFile) {
-        const formData = new FormData();
-        formData.append("file", resumeFile);
-        const upRes = await fetch(
-          `/api/workspaces/${activeWorkspaceId}/candidates/${savedCandidate.id}/resume`,
-          { method: "POST", body: formData }
-        );
-        const upData = (await upRes.json().catch(() => ({}))) as {
-          resumePath?: string;
-          error?: string;
-        };
-        if (!upRes.ok) {
-          setError(upData.error ?? "Candidate created, but resume upload failed.");
-        } else if (upData.resumePath) {
-          savedCandidate = { ...savedCandidate, resumePath: upData.resumePath };
+      setSavingCandidate(true);
+      try {
+        const res = await fetch(`/api/workspaces/${activeWorkspaceId}/candidates`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: newCandidate.name.trim(),
+            email: newCandidate.email.trim(),
+            roleId: targetRoleId,
+            resumeClaims: claims,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { candidate?: Candidate; error?: string };
+        if (!res.ok || !data.candidate) {
+          setError(data.error ?? "Failed to add candidate.");
+          return;
         }
-      }
+        let savedCandidate = data.candidate;
+        if (resumeFile) {
+          const formData = new FormData();
+          formData.append("file", resumeFile);
+          const upRes = await fetch(
+            `/api/workspaces/${activeWorkspaceId}/candidates/${savedCandidate.id}/resume`,
+            { method: "POST", body: formData }
+          );
+          const upData = (await upRes.json().catch(() => ({}))) as {
+            resumePath?: string;
+            error?: string;
+          };
+          if (!upRes.ok) {
+            setError(upData.error ?? "Candidate created, but resume upload failed.");
+          } else if (upData.resumePath) {
+            savedCandidate = { ...savedCandidate, resumePath: upData.resumePath };
+          }
+        }
 
-      setState((current) => ({ ...current, candidates: [...current.candidates, savedCandidate] }));
-      setCandidateId(savedCandidate.id);
-      setNewOffer((prev) => ({ ...prev, candidateId: prev.candidateId || savedCandidate.id }));
-      setNewCandidate({ name: "", email: "", roleId: state.roles[0]?.id ?? "", claims: "" });
-      setResumeFile(null);
-      setShowAddCandidate(false);
-      setMessage("Candidate added.");
-      return;
+        setState((current) => ({ ...current, candidates: [...current.candidates, savedCandidate] }));
+        setCandidateId(savedCandidate.id);
+        setNewOffer((prev) => ({ ...prev, candidateId: prev.candidateId || savedCandidate.id }));
+        setNewCandidate({ name: "", email: "", roleId: state.roles[0]?.id ?? "", claims: "" });
+        setResumeFile(null);
+        setShowAddCandidate(false);
+        setMessage("Candidate added.");
+        return;
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Failed to add candidate.");
+        return;
+      } finally {
+        setSavingCandidate(false);
+      }
     }
 
     const candidateToAdd: Candidate = {
@@ -1818,8 +1854,13 @@ export default function Home() {
                     )}
                   </div>
                   <div>
-                    <button type="button" className="btn" onClick={addCandidate}>
-                      Save candidate
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={savingCandidate}
+                      onClick={() => void addCandidate()}
+                    >
+                      {savingCandidate ? "Saving..." : "Save candidate"}
                     </button>
                   </div>
                 </section>
@@ -2257,7 +2298,7 @@ export default function Home() {
                   )}
                 </div>
                 <div className="row wrap" style={{ gap: 8 }}>
-                  {liveMode && activeSession?.id && (
+                  {liveMode && (
                     <button
                       type="button"
                       className="btn secondary sm"
@@ -2322,7 +2363,15 @@ export default function Home() {
                 </div>
               )}
 
-              {liveMode && videoInfo && (
+              {liveMode && videoInfo && videoInfo.configured && videoInfo.serverUrl && videoInfo.token ? (
+                <LiveKitRoomPanel
+                  serverUrl={videoInfo.serverUrl}
+                  token={videoInfo.token}
+                  roomName={videoInfo.roomName}
+                  recordingActive={videoInfo.recordingActive}
+                  onLeave={() => setVideoInfo(null)}
+                />
+              ) : liveMode && videoInfo ? (
                 <div className="notice row wrap">
                   <span className="text-xs">
                     {videoInfo.configured
@@ -2330,7 +2379,7 @@ export default function Home() {
                       : `Video disabled: ${videoInfo.setupHint ?? "LiveKit credentials are not configured."}`}
                   </span>
                 </div>
-              )}
+              ) : null}
 
               {liveMode && isSessionCompleted && (
                 <div className="notice row wrap" role="status">
