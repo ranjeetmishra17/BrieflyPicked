@@ -22,15 +22,22 @@ export function getAiProviderConfig(): {
   model: string;
 } {
   const rawProvider = (process.env.AI_PROVIDER ?? "").trim().toLowerCase();
-  const apiKey = (process.env.AI_API_KEY ?? "").trim();
+  const geminiKey = (process.env.GEMINI_API_KEY ?? "").trim();
+  const genericKey = (process.env.AI_API_KEY ?? "").trim();
+  const geminiModel = (process.env.GEMINI_MODEL ?? "").trim();
   const modelEnv = (process.env.AI_MODEL ?? "").trim();
 
-  if (!apiKey) {
+  if (!genericKey && !geminiKey) {
     return { configured: false, provider: null, model: "demo-rule-engine-v1" };
   }
 
-  const provider: SupportedProvider =
-    rawProvider === "anthropic" || rawProvider === "gemini" ? rawProvider : "openai";
+  const provider: SupportedProvider = geminiKey && !genericKey
+    ? "gemini"
+    : rawProvider === "anthropic" || rawProvider === "gemini"
+      ? rawProvider
+      : geminiKey && rawProvider === ""
+        ? "gemini"
+        : "openai";
   const defaultModel =
     provider === "anthropic"
       ? "claude-3-5-sonnet-latest"
@@ -41,7 +48,7 @@ export function getAiProviderConfig(): {
   return {
     configured: true,
     provider,
-    model: modelEnv || defaultModel,
+    model: (provider === "gemini" ? geminiModel || modelEnv : modelEnv) || defaultModel,
   };
 }
 
@@ -50,7 +57,10 @@ async function callProviderJson(
   userPrompt: string
 ): Promise<{ json: Record<string, unknown>; model: string }> {
   const config = getAiProviderConfig();
-  const apiKey = (process.env.AI_API_KEY ?? "").trim();
+  const apiKey =
+    config.provider === "gemini"
+      ? (process.env.GEMINI_API_KEY ?? process.env.AI_API_KEY ?? "").trim()
+      : (process.env.AI_API_KEY ?? "").trim();
   if (!config.configured || !config.provider || !apiKey) {
     throw new Error("AI provider is not configured.");
   }
@@ -108,30 +118,42 @@ async function callProviderJson(
     return { json: JSON.parse(text) as Record<string, unknown>, model: config.model };
   }
 
-  // Gemini
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: "application/json",
-        },
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      }),
+  // Gemini (with timeout + single JSON-repair retry)
+  async function requestGemini(promptText: string): Promise<string> {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(20_000),
+        body: JSON.stringify({
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: "application/json",
+          },
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: promptText }] }],
+        }),
+      }
+    );
+    if (!res.ok) {
+      throw new Error(`Gemini request failed (${res.status})`);
     }
-  );
-  if (!res.ok) {
-    throw new Error(`Gemini request failed (${res.status})`);
+    const payload = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    return payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
   }
-  const payload = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const text = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
-  return { json: JSON.parse(text) as Record<string, unknown>, model: config.model };
+
+  const firstText = await requestGemini(userPrompt);
+  try {
+    return { json: JSON.parse(firstText) as Record<string, unknown>, model: config.model };
+  } catch {
+    const repairedText = await requestGemini(
+      `Fix this malformed JSON and return strictly valid JSON only:\n${firstText.slice(0, 6000)}`
+    );
+    return { json: JSON.parse(repairedText) as Record<string, unknown>, model: config.model };
+  }
 }
 
 function demoExtractResumeClaims(input: {

@@ -16,9 +16,9 @@ export function getVideoProviderConfig(): {
   serverUrl: string | null;
 } {
   const provider = (process.env.VIDEO_PROVIDER ?? "").trim().toLowerCase();
-  const apiKey = (process.env.VIDEO_API_KEY ?? "").trim();
-  const apiSecret = (process.env.VIDEO_API_SECRET ?? "").trim();
-  const serverUrl = (process.env.NEXT_PUBLIC_VIDEO_PUBLIC_KEY ?? "").trim();
+  const apiKey = (process.env.LIVEKIT_API_KEY ?? process.env.VIDEO_API_KEY ?? "").trim();
+  const apiSecret = (process.env.LIVEKIT_API_SECRET ?? process.env.VIDEO_API_SECRET ?? "").trim();
+  const serverUrl = (process.env.LIVEKIT_URL ?? process.env.NEXT_PUBLIC_VIDEO_PUBLIC_KEY ?? "").trim();
 
   const configured =
     (provider === "" || provider === "livekit") &&
@@ -99,12 +99,12 @@ export function issueLiveKitJoinToken(args: {
       token: null,
       recordingActive: false,
       setupHint:
-        "Set VIDEO_PROVIDER=livekit, VIDEO_API_KEY, VIDEO_API_SECRET, and NEXT_PUBLIC_VIDEO_PUBLIC_KEY (LiveKit wss:// URL) in .env.local.",
+        "Set LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET in your environment (server-only).",
     };
   }
 
-  const apiKey = (process.env.VIDEO_API_KEY ?? "").trim();
-  const apiSecret = (process.env.VIDEO_API_SECRET ?? "").trim();
+  const apiKey = (process.env.LIVEKIT_API_KEY ?? process.env.VIDEO_API_KEY ?? "").trim();
+  const apiSecret = (process.env.LIVEKIT_API_SECRET ?? process.env.VIDEO_API_SECRET ?? "").trim();
   const token = signLiveKitJwt({
     apiKey,
     apiSecret,

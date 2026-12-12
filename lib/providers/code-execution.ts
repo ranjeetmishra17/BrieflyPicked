@@ -36,11 +36,18 @@ export function getCodeExecutionConfig(): {
     return { configured: false, provider: null, apiUrl: null };
   }
   const rawProvider = (process.env.CODE_EXECUTION_PROVIDER ?? "").trim().toLowerCase();
-  const apiUrl = (process.env.CODE_EXECUTION_API_URL ?? "").trim().replace(/\/$/, "");
+  const pistonUrl = (process.env.PISTON_API_URL ?? "").trim().replace(/\/$/, "");
+  const genericUrl = (process.env.CODE_EXECUTION_API_URL ?? "").trim().replace(/\/$/, "");
+  const apiUrl = pistonUrl || genericUrl;
   if (!apiUrl) {
     return { configured: false, provider: null, apiUrl: null };
   }
-  const provider: "judge0" | "piston" = rawProvider === "piston" ? "piston" : "judge0";
+  const provider: "judge0" | "piston" =
+    rawProvider === "judge0"
+      ? "judge0"
+      : rawProvider === "piston" || Boolean(pistonUrl)
+        ? "piston"
+        : "judge0";
   return { configured: true, provider, apiUrl };
 }
 

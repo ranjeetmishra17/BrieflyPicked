@@ -75,9 +75,12 @@ export function getEmailProviderConfig(): {
   provider: string;
   from: string;
 } {
-  const provider = (process.env.EMAIL_PROVIDER ?? "").trim().toLowerCase() || "log-only";
-  const apiKey = (process.env.EMAIL_API_KEY ?? "").trim();
-  const from = (process.env.EMAIL_FROM ?? "").trim() || "BrieflyPicked <no-reply@brieflypicked.com>";
+  const resendKey = (process.env.RESEND_API_KEY ?? "").trim();
+  const genericKey = (process.env.EMAIL_API_KEY ?? "").trim();
+  const rawProvider = (process.env.EMAIL_PROVIDER ?? "").trim().toLowerCase();
+  const apiKey = resendKey || genericKey;
+  const provider = rawProvider || (resendKey ? "resend" : "log-only");
+  const from = (process.env.EMAIL_FROM ?? "").trim() || "BrieflyPicked <onboarding@resend.dev>";
   return {
     configured: Boolean(apiKey),
     provider: apiKey ? provider : "log-only",
@@ -251,7 +254,7 @@ export async function sendTemplatedEmail(payload: EmailPayload): Promise<EmailSe
   }
 
   try {
-    const apiKey = (process.env.EMAIL_API_KEY ?? "").trim();
+    const apiKey = (process.env.RESEND_API_KEY ?? process.env.EMAIL_API_KEY ?? "").trim();
     if (config.provider !== "resend") {
       throw new Error(`Unsupported EMAIL_PROVIDER "${config.provider}".`);
     }

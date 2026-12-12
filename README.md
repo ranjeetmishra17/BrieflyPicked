@@ -125,3 +125,10 @@ Production adapters still needed:
 - Do not make resume/report storage public.
 - Do not auto-reject candidates from an AI score; human decision remains required.
 - Candidate consent is required before recording, transcription, AI analysis, and client sharing.
+
+## Free Pilot Stack Safety Warning
+
+The free pilot stack (`GEMINI_API_KEY`, `RESEND_API_KEY`, `LIVEKIT_*`, `PISTON_API_URL`) is intended for **test and dummy data only**.
+
+- Do **not** send real candidate resumes, notes, or personal data to the Gemini free tier or public Piston API.
+- Before real agency or candidate onboarding, switch to a paid AI tier (with zero-retention/business terms) and an isolated Judge0 sandbox, and verify your own sender domain in Resend.
