@@ -16,6 +16,8 @@ export const TECH_RUBRIC_VERSION = "tech-rubric-v1";
 
 type SupportedProvider = "openai" | "anthropic" | "gemini";
 
+let cachedGeminiModel: string | null = null;
+
 export function getAiProviderConfig(): {
   configured: boolean;
   provider: SupportedProvider | null;
@@ -118,7 +120,7 @@ async function callProviderJson(
     return { json: JSON.parse(text) as Record<string, unknown>, model: config.model };
   }
 
-  // Gemini (with timeout, dynamic model discovery on 404, and single JSON-repair retry)
+  // Gemini (with cached dynamic model discovery on 404, 45s timeout, low-latency config, and single JSON-repair retry)
   async function discoverGeminiFlashModels(): Promise<string[]> {
     try {
       const listRes = await fetch(
@@ -132,9 +134,24 @@ async function callProviderJson(
       const eligible = (data.models ?? [])
         .filter((m) => (m.supportedGenerationMethods ?? []).includes("generateContent"))
         .map((m) => (m.name ?? "").replace(/^models\//, ""))
-        .filter((n) => n.length > 0 && !n.includes("embedding") && !n.includes("tts") && !n.includes("image"));
-      const flash = eligible.filter((n) => n.includes("flash"));
-      return [...flash, ...eligible.filter((n) => !n.includes("flash"))].slice(0, 6);
+        .filter(
+          (n) =>
+            n.length > 0 &&
+            !n.includes("embedding") &&
+            !n.includes("tts") &&
+            !n.includes("image") &&
+            !n.includes("thinking") &&
+            !n.includes("audio") &&
+            !n.includes("vision")
+        );
+      // Prefer fastest non-pro flash models first
+      const ranked = eligible.sort((a, b) => {
+        const score = (m: string) =>
+          (m.includes("flash-lite") ? 3 : m.includes("flash") ? 2 : m.includes("pro") ? 0 : 1) +
+          (m.includes("2.5") ? 0.5 : m.includes("2.0") ? 0.4 : 0);
+        return score(b) - score(a);
+      });
+      return ranked.slice(0, 6);
     } catch {
       return [];
     }
@@ -142,7 +159,13 @@ async function callProviderJson(
 
   async function requestGemini(promptText: string): Promise<{ text: string; modelUsed: string }> {
     const initialCandidates = Array.from(
-      new Set([config.model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"])
+      new Set([
+        ...(cachedGeminiModel ? [cachedGeminiModel] : []),
+        config.model,
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-flash-latest",
+      ])
     );
     const tried = new Set<string>();
     const queue = [...initialCandidates];
@@ -155,22 +178,31 @@ async function callProviderJson(
       if (tried.has(candidateModel)) continue;
       tried.add(candidateModel);
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(20_000),
-          body: JSON.stringify({
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: "application/json",
-            },
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: "user", parts: [{ text: promptText }] }],
-          }),
-        }
-      );
+      const useThinkingOff = candidateModel.includes("2.5-flash");
+      const makeRequest = async (includeThinkingConfig: boolean) =>
+        fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(45_000),
+            body: JSON.stringify({
+              generationConfig: {
+                temperature: 0.2,
+                maxOutputTokens: 1600,
+                responseMimeType: "application/json",
+                ...(includeThinkingConfig ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+              },
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: "user", parts: [{ text: promptText }] }],
+            }),
+          }
+        );
+
+      let res = await makeRequest(useThinkingOff);
+      if (res.status === 400 && useThinkingOff) {
+        res = await makeRequest(false);
+      }
       if (res.status === 404) {
         lastStatus = 404;
         lastDetail = `model ${candidateModel} not found`;
@@ -191,6 +223,8 @@ async function callProviderJson(
       const payload = (await res.json()) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       };
+      cachedGeminiModel = candidateModel;
+      console.info(`[GEMINI OK] model=${candidateModel}`);
       return {
         text: payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}",
         modelUsed: candidateModel,
