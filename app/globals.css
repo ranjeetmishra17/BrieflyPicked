@@ -1978,6 +1978,50 @@ th {
 
 .home-section {
   padding: 32px 0;
+  scroll-margin-top: 76px;
+}
+
+/* Auth error alert & password toggle */
+.auth-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  border: 1px solid rgba(180, 35, 24, 0.28);
+  color: var(--danger);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrap .input {
+  padding-right: 42px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.password-toggle:hover {
+  color: var(--ink);
+  background: var(--surface-subtle);
 }
 
 @media (max-width: 959px) {

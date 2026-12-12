@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { getSupabaseBrowserClient, isDemoMode } from "@/lib/providers/supabase";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -59,8 +61,9 @@ export default function LoginPage() {
     >
       <form className="card stack" onSubmit={handleSubmit}>
         {error && (
-          <div className="notice" role="alert">
-            {error}
+          <div className="auth-error" role="alert">
+            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -85,15 +88,25 @@ export default function LoginPage() {
               Forgot password?
             </Link>
           </div>
-          <input
-            id="login-password"
-            className="input"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <div className="password-wrap">
+            <input
+              id="login-password"
+              className="input"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
         </div>
 
         <button type="submit" className="btn" disabled={loading}>

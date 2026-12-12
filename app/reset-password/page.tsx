@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { getSupabaseBrowserClient, isDemoMode } from "@/lib/providers/supabase";
 
 export default function ResetPasswordPage() {
   const [email, setEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -53,6 +55,10 @@ export default function ResetPasswordPage() {
     setNotice("");
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
+    if (newPassword.length < 10) {
+      setError("Password must be at least 10 characters long.");
+      return;
+    }
     setLoading(true);
     const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
     setLoading(false);
@@ -78,8 +84,9 @@ export default function ResetPasswordPage() {
       {hasSession ? (
         <form className="card stack" onSubmit={handleUpdatePassword}>
           {error && (
-            <div className="notice" role="alert">
-              {error}
+            <div className="auth-error" role="alert">
+              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
           {notice && (
@@ -89,17 +96,27 @@ export default function ResetPasswordPage() {
           )}
           <div className="field">
             <label htmlFor="new-password">New password</label>
-            <input
-              id="new-password"
-              className="input"
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="At least 6 characters"
-            />
+            <div className="password-wrap">
+              <input
+                id="new-password"
+                className="input"
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={10}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 10 characters"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
           </div>
           <button type="submit" className="btn" disabled={loading}>
             {loading ? "Updating..." : "Update password"}
@@ -108,8 +125,9 @@ export default function ResetPasswordPage() {
       ) : (
         <form className="card stack" onSubmit={handleRequestReset}>
           {error && (
-            <div className="notice" role="alert">
-              {error}
+            <div className="auth-error" role="alert">
+              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
           {notice && (

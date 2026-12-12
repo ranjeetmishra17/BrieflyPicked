@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Camera, CheckCircle2, Code2, Mic, Play } from "lucide-react";
+import { Camera, CheckCircle2, Code2, Mic, Play } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
 import { Logo } from "@/components/Logo";
 import { starterCode } from "@/lib/demo-data";
@@ -244,12 +243,7 @@ export default function CandidateInterviewPage({ params }: { params: Promise<{ t
     <>
       <header className="public-header">
         <div className="public-header-inner">
-          <div className="row">
-            <Logo />
-            <Link className="btn ghost sm" href="/">
-              <ArrowLeft size={14} /> Workspace
-            </Link>
-          </div>
+          <Logo />
           <span className="demo-pill">Interview invite</span>
         </div>
       </header>

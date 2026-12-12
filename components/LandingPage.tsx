@@ -334,7 +334,7 @@ export function LandingPage({
                   </span>
                   <span className="muted">Single report · Expires in 7d</span>
                 </div>
-                <Link href="/signup" className="home-link">
+                <Link href="/signup?type=agency" className="home-link">
                   Create agency workspace →
                 </Link>
               </div>
@@ -347,7 +347,7 @@ export function LandingPage({
                     audited human hiring decisions.
                   </p>
                 </div>
-                <Link href="/signup" className="home-link">
+                <Link href="/signup?type=company" className="home-link">
                   Create company workspace →
                 </Link>
               </div>
@@ -394,8 +394,8 @@ export function LandingPage({
           <div className="home-footer-links">
             <a href="#product">Product</a>
             <a href="#how-it-works">How it works</a>
-            <a href="#audiences">Privacy</a>
-            <a href="#audiences">Terms</a>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
             <a href="mailto:hello@brieflypicked.com">Contact</a>
           </div>
         </div>

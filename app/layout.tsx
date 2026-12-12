@@ -2,9 +2,15 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "BrieflyPicked — Hire on evidence",
+  title: "BrieflyPicked — Hire on evidence, not resume claims",
   description: "Technical interview rooms and evidence-based logic reports for hiring agencies and startups.",
   icons: { icon: "/favicon.svg" },
+  openGraph: {
+    title: "BrieflyPicked — Hire on evidence, not resume claims",
+    description: "Technical interview rooms and evidence-based logic reports for hiring agencies and startups.",
+    type: "website",
+    siteName: "BrieflyPicked",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
