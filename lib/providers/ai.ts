@@ -42,7 +42,7 @@ export function getAiProviderConfig(): {
     provider === "anthropic"
       ? "claude-3-5-sonnet-latest"
       : provider === "gemini"
-        ? "gemini-2.0-flash"
+        ? "gemini-2.5-flash"
         : "gpt-4o-mini";
 
   return {
@@ -118,41 +118,59 @@ async function callProviderJson(
     return { json: JSON.parse(text) as Record<string, unknown>, model: config.model };
   }
 
-  // Gemini (with timeout + single JSON-repair retry)
-  async function requestGemini(promptText: string): Promise<string> {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(20_000),
-        body: JSON.stringify({
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: "application/json",
-          },
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: promptText }] }],
-        }),
-      }
+  // Gemini (with timeout, 404 model fallback, and single JSON-repair retry)
+  async function requestGemini(promptText: string): Promise<{ text: string; modelUsed: string }> {
+    const candidates = Array.from(
+      new Set([config.model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest"])
     );
-    if (!res.ok) {
-      throw new Error(`Gemini request failed (${res.status})`);
+    let lastStatus = 0;
+    let lastDetail = "";
+    for (const candidateModel of candidates) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(20_000),
+          body: JSON.stringify({
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: "application/json",
+            },
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: promptText }] }],
+          }),
+        }
+      );
+      if (res.status === 404) {
+        lastStatus = 404;
+        lastDetail = `model ${candidateModel} not found`;
+        continue;
+      }
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { error?: { message?: string } };
+        const msg = body.error?.message ? `: ${body.error.message.slice(0, 140)}` : "";
+        throw new Error(`Gemini request failed (${res.status})${msg}`);
+      }
+      const payload = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      return {
+        text: payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}",
+        modelUsed: candidateModel,
+      };
     }
-    const payload = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    return payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
+    throw new Error(`Gemini request failed (${lastStatus || 404}): ${lastDetail || "No supported Gemini model found"}`);
   }
 
-  const firstText = await requestGemini(userPrompt);
+  const first = await requestGemini(userPrompt);
   try {
-    return { json: JSON.parse(firstText) as Record<string, unknown>, model: config.model };
+    return { json: JSON.parse(first.text) as Record<string, unknown>, model: first.modelUsed };
   } catch {
-    const repairedText = await requestGemini(
-      `Fix this malformed JSON and return strictly valid JSON only:\n${firstText.slice(0, 6000)}`
+    const repaired = await requestGemini(
+      `Fix this malformed JSON and return strictly valid JSON only:\n${first.text.slice(0, 6000)}`
     );
-    return { json: JSON.parse(repairedText) as Record<string, unknown>, model: config.model };
+    return { json: JSON.parse(repaired.text) as Record<string, unknown>, model: repaired.modelUsed };
   }
 }
 

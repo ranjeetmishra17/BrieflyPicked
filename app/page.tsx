@@ -169,6 +169,10 @@ export default function Home() {
     setupHint?: string;
   } | null>(null);
   const [executionNote, setExecutionNote] = useState("");
+  const [creatingInvite, setCreatingInvite] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [joiningVideo, setJoiningVideo] = useState(false);
+  const [runningTests, setRunningTests] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSessionPatchRef = useRef<{
     notes?: string;
@@ -246,18 +250,33 @@ export default function Home() {
       fetch("/api/workspaces")
         .then((res) => (res.ok ? res.json() : null))
         .then((wsData: { workspaces?: LiveWorkspace[] } | null) => {
-          if (!wsData?.workspaces) return;
+          if (!wsData?.workspaces) {
+            setLoadingData(false);
+            return;
+          }
           if (wsData.workspaces.length === 0) {
+            setLoadingData(false);
             router.push("/onboarding");
             return;
           }
           setLiveWorkspaces(wsData.workspaces);
-          const first = wsData.workspaces[0];
-          setActiveWorkspaceId(first.id);
+          let preferredId: string | null = null;
+          try {
+            preferredId = window.localStorage.getItem("bp_active_workspace_id");
+          } catch {
+            preferredId = null;
+          }
+          const restored =
+            (preferredId ? wsData.workspaces.find((w) => w.id === preferredId) : null) ??
+            wsData.workspaces[0];
+          setActiveWorkspaceId(restored.id);
           setState((current) => ({
             ...current,
-            workspace: { id: first.id, name: first.name, type: first.type },
+            workspace: { id: restored.id, name: restored.name, type: restored.type },
           }));
+        })
+        .catch(() => {
+          setLoadingData(false);
         });
     });
   }, [router]);
@@ -341,6 +360,11 @@ export default function Home() {
 
   function switchLiveWorkspace(ws: LiveWorkspace) {
     setActiveWorkspaceId(ws.id);
+    try {
+      window.localStorage.setItem("bp_active_workspace_id", ws.id);
+    } catch {
+      // Ignore storage restrictions.
+    }
     setState((current) => ({
       ...current,
       workspace: { id: ws.id, name: ws.name, type: ws.type },
@@ -591,38 +615,55 @@ export default function Home() {
 
   async function requestInterviewerVideoJoin() {
     if (!liveMode || !activeWorkspaceId || !activeSession?.id) {
-      setError("Create or start an interview session first.");
+      setError("Create or start an interview session first before opening the video room.");
       return;
     }
     setError("");
-    const res = await fetch(
-      `/api/workspaces/${activeWorkspaceId}/sessions/${activeSession.id}/video`,
-      { method: "POST" }
-    );
-    const data = (await res.json().catch(() => ({}))) as {
-      configured?: boolean;
-      roomName?: string;
-      recordingActive?: boolean;
-      setupHint?: string;
-      error?: string;
-    };
-    if (!res.ok) {
-      setError(data.error ?? "Unable to initialize video room.");
-      return;
+    setJoiningVideo(true);
+    try {
+      const res = await fetch(
+        `/api/workspaces/${activeWorkspaceId}/sessions/${activeSession.id}/video`,
+        { method: "POST" }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        configured?: boolean;
+        roomName?: string;
+        recordingActive?: boolean;
+        setupHint?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(data.error ?? "Unable to initialize video room.");
+        return;
+      }
+      setVideoInfo({
+        configured: Boolean(data.configured),
+        roomName: data.roomName ?? `bp-session-${activeSession.id}`,
+        recordingActive: Boolean(data.recordingActive),
+        setupHint: data.setupHint,
+      });
+      setMessage(
+        data.configured
+          ? `LiveKit room ${data.roomName ?? `bp-session-${activeSession.id}`} is ready.`
+          : "Video room requires LiveKit configuration."
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Unable to initialize video room.");
+    } finally {
+      setJoiningVideo(false);
     }
-    setVideoInfo({
-      configured: Boolean(data.configured),
-      roomName: data.roomName ?? `bp-session-${activeSession.id}`,
-      recordingActive: Boolean(data.recordingActive),
-      setupHint: data.setupHint,
-    });
   }
 
   async function runInterviewCodeTests() {
-    if (liveMode && isSessionCompleted) return;
+    if (liveMode && isSessionCompleted) {
+      setError("This session is completed and immutable. Click 'New session' to run tests again.");
+      return;
+    }
+    setError("");
     setExecutionNote("");
-    if (liveMode && activeWorkspaceId && activeSession?.id) {
-      try {
+    setRunningTests(true);
+    try {
+      if (liveMode && activeWorkspaceId && activeSession?.id) {
         const res = await fetch(
           `/api/workspaces/${activeWorkspaceId}/sessions/${activeSession.id}/execute`,
           {
@@ -633,30 +674,43 @@ export default function Home() {
         );
         const data = (await res.json().catch(() => ({}))) as {
           configured?: boolean;
+          provider?: string;
           tests?: TestResult[];
           stderr?: string;
           timedOut?: boolean;
           error?: string;
         };
         if (!res.ok) {
-          throw new Error(data.error ?? "Sandbox execution failed.");
+          setError(data.error ?? "Sandbox execution failed.");
+          return;
         }
         if (data.configured && Array.isArray(data.tests)) {
           setTests(data.tests);
           setSessionSaveState("saved");
-          if (data.timedOut) setExecutionNote("Sandbox timeout");
-          else if (data.stderr) setExecutionNote(data.stderr);
+          const passed = data.tests.filter((t) => t.passed).length;
+          if (data.timedOut) {
+            setExecutionNote(`Timed out · ${passed}/${data.tests.length} passed`);
+          } else if (data.stderr) {
+            setExecutionNote(`Error: ${data.stderr.slice(0, 120)}`);
+          } else {
+            setExecutionNote(`${data.provider ?? "Sandbox"} · ${passed}/${data.tests.length} passed`);
+          }
+          setMessage(`Tests finished: ${passed}/${data.tests.length} passed.`);
           return;
         }
-        setExecutionNote("Demo runner (sandbox not configured)");
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Code execution failed.");
+        setExecutionNote("Sandbox not configured");
       }
-    }
-    const nextTests = runTwoSumTests(code);
-    setTests(nextTests);
-    if (liveMode && !isSessionCompleted) {
-      void persistInterviewSession({ codeSnapshot: code, testResults: nextTests });
+      const nextTests = runTwoSumTests(code);
+      const passed = nextTests.filter((t) => t.passed).length;
+      setTests(nextTests);
+      setExecutionNote(`Local check · ${passed}/${nextTests.length} passed`);
+      if (liveMode && !isSessionCompleted) {
+        void persistInterviewSession({ codeSnapshot: code, testResults: nextTests });
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Code execution failed.");
+    } finally {
+      setRunningTests(false);
     }
   }
 
@@ -869,30 +923,46 @@ export default function Home() {
   }
 
   async function createGuestInterviewLink() {
-    if (!activeWorkspaceId || !candidate) return;
-    setError("");
-    const res = await fetch(`/api/workspaces/${activeWorkspaceId}/interview-links`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ candidateId: candidate.id }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      link?: { id: string };
-      inviteUrl?: string;
-      emailStatus?: { ok: boolean; mode: string; error?: string };
-      error?: string;
-    };
-    if (!res.ok || !data.link || !data.inviteUrl) {
-      setError(data.error ?? "Failed to create candidate invite link.");
+    if (!activeWorkspaceId || !candidate) {
+      setError("Select a candidate first before generating an invite link.");
       return;
     }
-    setGuestLinkInfo({ sessionId: data.link.id, url: `${window.location.origin}${data.inviteUrl}` });
-    if (data.emailStatus && !data.emailStatus.ok) {
-      setError(`Invite link created, but email failed: ${data.emailStatus.error ?? "Delivery error"}`);
-    } else if (data.emailStatus?.mode === "log-only") {
-      setMessage("Candidate invite link created (email logged — provider not configured).");
-    } else {
-      setMessage("Candidate invite link created.");
+    setError("");
+    setCreatingInvite(true);
+    setCopiedInvite(false);
+    try {
+      const res = await fetch(`/api/workspaces/${activeWorkspaceId}/interview-links`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ candidateId: candidate.id }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        link?: { id: string };
+        inviteUrl?: string;
+        emailStatus?: { ok: boolean; mode: string; error?: string };
+        error?: string;
+      };
+      if (!res.ok || !data.link || !data.inviteUrl) {
+        setError(data.error ?? "Failed to create candidate invite link.");
+        return;
+      }
+      setGuestLinkInfo({ sessionId: data.link.id, url: `${window.location.origin}${data.inviteUrl}` });
+      if (data.emailStatus && !data.emailStatus.ok) {
+        const hint = data.emailStatus.error?.includes("verify a domain")
+          ? " Verify your domain in Resend and update EMAIL_FROM to send to external recipients."
+          : "";
+        setError(
+          `Invite link created below, but email delivery failed: ${data.emailStatus.error ?? "Delivery error"}.${hint}`
+        );
+      } else if (data.emailStatus?.mode === "log-only") {
+        setMessage("Candidate invite link created (email logged — provider not configured).");
+      } else {
+        setMessage("Candidate invite link created and sent.");
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to create candidate invite link.");
+    } finally {
+      setCreatingInvite(false);
     }
   }
 
@@ -2163,14 +2233,17 @@ export default function Home() {
                     <button
                       type="button"
                       className="btn secondary sm"
+                      disabled={joiningVideo}
                       onClick={() => void requestInterviewerVideoJoin()}
                     >
                       <Video size={14} />{" "}
-                      {videoInfo
-                        ? videoInfo.configured
-                          ? `Room ready`
-                          : "Video disabled"
-                        : "Video room"}
+                      {joiningVideo
+                        ? "Connecting..."
+                        : videoInfo
+                          ? videoInfo.configured
+                            ? "Room ready"
+                            : "Video disabled"
+                          : "Video room"}
                     </button>
                   )}
                   {liveMode && (
@@ -2191,9 +2264,11 @@ export default function Home() {
                     <button
                       type="button"
                       className="btn secondary sm"
-                      onClick={createGuestInterviewLink}
+                      disabled={creatingInvite}
+                      onClick={() => void createGuestInterviewLink()}
                     >
-                      Candidate invite <ArrowUpRight size={14} />
+                      {creatingInvite ? "Creating invite..." : "Candidate invite"}{" "}
+                      <ArrowUpRight size={14} />
                     </button>
                   ) : (
                     <Link className="btn secondary sm" href="/interview/demo-interview">
@@ -2228,18 +2303,40 @@ export default function Home() {
                 </div>
               )}
 
+              {liveMode && isSessionCompleted && (
+                <div className="notice row wrap" role="status">
+                  <span className="text-xs">
+                    This interview session is completed and its evidence snapshot is locked. Click{" "}
+                    <strong>New session</strong> above to run another round or edit code/notes.
+                  </span>
+                </div>
+              )}
+
               {liveMode && guestLinkInfo && (
                 <div className="notice row wrap">
                   <span className="text-xs" style={{ wordBreak: "break-all" }}>
-                    Invite: <span className="mono">{guestLinkInfo.url}</span>
+                    Invite link: <span className="mono">{guestLinkInfo.url}</span>
                   </span>
-                  <button
-                    type="button"
-                    className="btn secondary sm"
-                    onClick={revokeGuestInterviewLink}
-                  >
-                    Revoke
-                  </button>
+                  <div className="row" style={{ gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn secondary sm"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(guestLinkInfo.url);
+                        setCopiedInvite(true);
+                        setTimeout(() => setCopiedInvite(false), 2000);
+                      }}
+                    >
+                      {copiedInvite ? "Copied" : "Copy link"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn secondary sm"
+                      onClick={revokeGuestInterviewLink}
+                    >
+                      Revoke
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -2328,10 +2425,10 @@ export default function Home() {
                     <button
                       type="button"
                       className="btn"
-                      disabled={liveMode && isSessionCompleted}
+                      disabled={runningTests || (liveMode && isSessionCompleted)}
                       onClick={() => void runInterviewCodeTests()}
                     >
-                      <Play size={15} /> Run tests
+                      <Play size={15} /> {runningTests ? "Running tests..." : "Run tests"}
                     </button>
                     {executionNote && <span className="badge">{executionNote}</span>}
                   </div>
