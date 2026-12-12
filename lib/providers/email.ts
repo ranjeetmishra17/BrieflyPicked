@@ -113,7 +113,7 @@ function wrapEmailLayout(args: {
 }): string {
   const ctaBlock =
     args.ctaLabel && args.ctaUrl
-      ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(args.ctaUrl)}" style="display:inline-block;background:#2F6BFF;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:8px;">${escapeHtml(args.ctaLabel)}</a></p>`
+      ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(args.ctaUrl)}" style="display:inline-block;background:#1D4E89;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:8px;">${escapeHtml(args.ctaLabel)}</a></p>`
       : "";
   const footBlock = args.footnote
     ? `<p style="margin:20px 0 0;font-size:12px;color:#5B6472;line-height:1.5;">${escapeHtml(args.footnote)}</p>`
@@ -126,9 +126,9 @@ function wrapEmailLayout(args: {
       <tr>
         <td style="padding:28px 28px 24px;">
           <div style="font-size:16px;font-weight:700;color:#0B1220;letter-spacing:-0.02em;">
-            BrieflyPicked<span style="color:#18BFA6;">.</span>
+            BrieflyPicked
           </div>
-          <div style="margin-top:18px;font-size:12px;font-weight:600;color:#2F6BFF;">
+          <div style="margin-top:18px;font-size:12px;font-weight:600;color:#1D4E89;">
             ${escapeHtml(args.eyebrow)}
           </div>
           <h1 style="margin:6px 0 12px;font-family:Manrope,Inter,sans-serif;font-size:20px;font-weight:700;line-height:1.3;color:#0B1220;">
