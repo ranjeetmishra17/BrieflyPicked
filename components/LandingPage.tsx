@@ -48,9 +48,11 @@ const CHAIN_STEPS = [
 export function LandingPage({
   demoAvailable,
   onEnterDemo,
+  isAuthenticated = false,
 }: {
-  demoAvailable: boolean;
+  demoAvailable?: boolean;
   onEnterDemo?: () => void;
+  isAuthenticated?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -120,12 +122,20 @@ export function LandingPage({
           </nav>
 
           <div className="home-nav-actions">
-            <Link href="/login" className="btn ghost sm">
-              Log in
-            </Link>
-            <Link href="/signup" className="btn sm">
-              Get started
-            </Link>
+            {isAuthenticated ? (
+              <Link href="/app" className="btn sm">
+                Open dashboard
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className="btn ghost sm">
+                  Log in
+                </Link>
+                <Link href="/signup" className="btn sm">
+                  Get started
+                </Link>
+              </>
+            )}
           </div>
 
           <button
@@ -151,12 +161,20 @@ export function LandingPage({
               For Agencies
             </a>
             <div className="home-mobile-menu-actions">
-              <Link href="/login" className="btn secondary" style={{ flex: 1 }}>
-                Log in
-              </Link>
-              <Link href="/signup" className="btn" style={{ flex: 1 }}>
-                Get started
-              </Link>
+              {isAuthenticated ? (
+                <Link href="/app" className="btn" style={{ flex: 1 }}>
+                  Open dashboard
+                </Link>
+              ) : (
+                <>
+                  <Link href="/login" className="btn secondary" style={{ flex: 1 }}>
+                    Log in
+                  </Link>
+                  <Link href="/signup" className="btn" style={{ flex: 1 }}>
+                    Get started
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         )}

@@ -87,8 +87,9 @@ export default function SignupPage() {
     }
 
     if (data.session) {
-      const rawNext = new URLSearchParams(window.location.search).get("next") ?? "/";
-      const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+      const rawNext = new URLSearchParams(window.location.search).get("next") ?? "/app";
+      const safeNext =
+        rawNext.startsWith("/") && !rawNext.startsWith("//") && rawNext !== "/" ? rawNext : "/app";
       window.location.assign(safeNext);
       return;
     }

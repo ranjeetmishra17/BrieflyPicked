@@ -68,7 +68,7 @@ export default function ResetPasswordPage() {
     }
     setNotice("Password updated. Redirecting to your workspace...");
     setTimeout(() => {
-      window.location.assign("/");
+      window.location.assign("/app");
     }, 900);
   }
 
