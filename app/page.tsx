@@ -179,6 +179,9 @@ export default function Home() {
   const [startingSession, setStartingSession] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(false);
   const [savingCandidate, setSavingCandidate] = useState(false);
+  const [resumeTextInput, setResumeTextInput] = useState("");
+  const [extractingClaims, setExtractingClaims] = useState(false);
+  const [claimsStatus, setClaimsStatus] = useState("");
   const [actionBanner, setActionBanner] = useState("");
 
   function recordActionClick(action: string) {
@@ -526,6 +529,13 @@ export default function Home() {
 
   function selectCandidate(id: string) {
     setCandidateId(id);
+    setGuestLinkInfo(null);
+    setCopiedInvite(false);
+    setVideoInfo(null);
+    setExecutionNote("");
+    setActionBanner("");
+    setClaimsStatus("");
+    setResumeTextInput("");
     const existingReport = state.reports.find((rep) => rep.candidateId === id);
     if (liveMode) {
       const candSession = sessions.find((s) => s.candidateId === id);
@@ -536,6 +546,62 @@ export default function Home() {
     setNotes("");
     setTests([]);
     setRubric(existingReport ? existingReport.rubric : EMPTY_RUBRIC);
+  }
+
+  async function extractClaimsForCandidate() {
+    recordActionClick("extract-claims");
+    if (!liveMode || !activeWorkspaceId || !candidate) {
+      setClaimsStatus("Select a candidate in live mode first.");
+      return;
+    }
+    const text = resumeTextInput.trim();
+    if (!text) {
+      setClaimsStatus("Paste resume text above to extract claims with Gemini.");
+      return;
+    }
+    setExtractingClaims(true);
+    setClaimsStatus("Extracting claims with Gemini...");
+    setError("");
+    try {
+      const res = await fetch(
+        `/api/workspaces/${activeWorkspaceId}/candidates/${candidate.id}/claims`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resumeText: text }),
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        candidate?: Candidate;
+        extraction?: { isDemoFallback?: boolean; modelName?: string; claims?: string[] };
+        error?: string;
+      };
+      if (!res.ok || !data.candidate) {
+        const msg = data.error ?? `Extraction failed (HTTP ${res.status}).`;
+        setClaimsStatus(`Failed: ${msg}`);
+        setError(msg);
+        return;
+      }
+      setState((current) => ({
+        ...current,
+        candidates: current.candidates.map((c) =>
+          c.id === data.candidate!.id ? data.candidate! : c
+        ),
+      }));
+      setResumeTextInput("");
+      const count = data.candidate.resumeClaims.length;
+      const modeLabel = data.extraction?.isDemoFallback
+        ? "fallback"
+        : data.extraction?.modelName ?? "Gemini";
+      setClaimsStatus(`Extracted ${count} claim${count === 1 ? "" : "s"} (${modeLabel}).`);
+      setMessage(`Extracted ${count} resume claims for ${data.candidate.name}.`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Extraction failed.";
+      setClaimsStatus(`Failed: ${msg}`);
+      setError(msg);
+    } finally {
+      setExtractingClaims(false);
+    }
   }
 
   const persistInterviewSession = useCallback(
@@ -2531,13 +2597,44 @@ export default function Home() {
                   <div className="divider" />
                   <div>
                     <h3 style={{ marginBottom: 8 }}>Resume claims</h3>
-                    <div className="row wrap" style={{ justifyContent: "flex-start", gap: 6 }}>
-                      {candidate.resumeClaims.map((claim) => (
-                        <span className="badge" key={claim}>
-                          {claim}
-                        </span>
-                      ))}
-                    </div>
+                    {candidate.resumeClaims.length === 0 ? (
+                      <p className="muted text-xs" style={{ marginBottom: 8 }}>
+                        No claims extracted yet.
+                      </p>
+                    ) : (
+                      <div className="row wrap" style={{ justifyContent: "flex-start", gap: 6, marginBottom: 8 }}>
+                        {candidate.resumeClaims.map((claim) => (
+                          <span className="badge" key={claim}>
+                            {claim}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {liveMode && (
+                      <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+                        <textarea
+                          className="input text-xs"
+                          rows={3}
+                          style={{ minHeight: 68 }}
+                          placeholder="Paste resume text to extract claims with Gemini..."
+                          value={resumeTextInput}
+                          onChange={(e) => setResumeTextInput(e.target.value)}
+                          aria-label="Resume text for claim extraction"
+                        />
+                        <div className="row wrap" style={{ justifyContent: "flex-start", gap: 8 }}>
+                          <button
+                            type="button"
+                            data-testid="extract-claims"
+                            className="btn secondary sm"
+                            disabled={extractingClaims}
+                            onClick={() => void extractClaimsForCandidate()}
+                          >
+                            {extractingClaims ? "Extracting..." : "Extract claims"}
+                          </button>
+                          {claimsStatus && <span className="muted text-xs">{claimsStatus}</span>}
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div className="divider" />
                   <div>
@@ -2571,7 +2668,10 @@ export default function Home() {
                     ariaLabel="Code editor"
                   />
 
-                  <div className="row wrap" style={{ justifyContent: "flex-start", gap: 8 }}>
+                  <div
+                    className="row wrap"
+                    style={{ justifyContent: "flex-start", gap: 8, position: "relative", zIndex: 5 }}
+                  >
                     <button
                       type="button"
                       data-testid="run-tests"

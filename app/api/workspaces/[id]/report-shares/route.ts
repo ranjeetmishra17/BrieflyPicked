@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { sendTemplatedEmail } from "@/lib/providers/email";
 import { recordAuditLog } from "@/lib/supabase/audit";
 import {
@@ -117,7 +118,7 @@ export async function POST(
     metadata: { reportId: reportRow.id, expiresAt },
   });
 
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const baseUrl = getAppBaseUrl(request);
   const sharePath = `/report/${rawToken}`;
   let emailStatus = null;
 

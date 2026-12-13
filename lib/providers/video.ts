@@ -10,15 +10,19 @@ export type VideoJoinResult = {
   setupHint?: string;
 };
 
+function cleanEnv(raw: string | undefined): string {
+  return (raw ?? "").trim().replace(/^["']|["']$/g, "").trim();
+}
+
 export function getVideoProviderConfig(): {
   configured: boolean;
   provider: "livekit";
   serverUrl: string | null;
 } {
-  const provider = (process.env.VIDEO_PROVIDER ?? "").trim().toLowerCase();
-  const apiKey = (process.env.LIVEKIT_API_KEY ?? process.env.VIDEO_API_KEY ?? "").trim();
-  const apiSecret = (process.env.LIVEKIT_API_SECRET ?? process.env.VIDEO_API_SECRET ?? "").trim();
-  const serverUrl = (process.env.LIVEKIT_URL ?? process.env.NEXT_PUBLIC_VIDEO_PUBLIC_KEY ?? "").trim();
+  const provider = cleanEnv(process.env.VIDEO_PROVIDER).toLowerCase();
+  const apiKey = cleanEnv(process.env.LIVEKIT_API_KEY) || cleanEnv(process.env.VIDEO_API_KEY);
+  const apiSecret = cleanEnv(process.env.LIVEKIT_API_SECRET) || cleanEnv(process.env.VIDEO_API_SECRET);
+  const serverUrl = cleanEnv(process.env.LIVEKIT_URL) || cleanEnv(process.env.NEXT_PUBLIC_VIDEO_PUBLIC_KEY);
 
   const configured =
     (provider === "" || provider === "livekit") &&
@@ -57,7 +61,9 @@ function signLiveKitJwt(args: {
       iss: args.apiKey,
       sub: args.identity,
       name: args.name,
-      nbf: now,
+      jti: crypto.randomUUID(),
+      iat: now,
+      nbf: now - 60,
       exp,
       video: {
         roomCreate: true,
@@ -103,8 +109,11 @@ export function issueLiveKitJoinToken(args: {
     };
   }
 
-  const apiKey = (process.env.LIVEKIT_API_KEY ?? process.env.VIDEO_API_KEY ?? "").trim();
-  const apiSecret = (process.env.LIVEKIT_API_SECRET ?? process.env.VIDEO_API_SECRET ?? "").trim();
+  const apiKey = cleanEnv(process.env.LIVEKIT_API_KEY) || cleanEnv(process.env.VIDEO_API_KEY);
+  const apiSecret = cleanEnv(process.env.LIVEKIT_API_SECRET) || cleanEnv(process.env.VIDEO_API_SECRET);
+  console.info(
+    `[LIVEKIT TOKEN] room=${roomName} keyPrefix=${apiKey.slice(0, 6)} secretLen=${apiSecret.length} hasWss=${Boolean(config.serverUrl?.startsWith("wss://"))}`
+  );
   const token = signLiveKitJwt({
     apiKey,
     apiSecret,

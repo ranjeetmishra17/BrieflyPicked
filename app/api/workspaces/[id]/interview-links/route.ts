@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { sendTemplatedEmail } from "@/lib/providers/email";
 import { recordAuditLog } from "@/lib/supabase/audit";
 import {
@@ -121,7 +122,7 @@ export async function POST(
       .maybeSingle(),
   ]);
 
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const baseUrl = getAppBaseUrl(request);
   const invitePath = `/interview/${rawToken}`;
   const emailStatus = await sendTemplatedEmail({
     template: "interview_invite",
