@@ -466,21 +466,32 @@ export function LandingPage({
         </section>
       </main>
 
-      {/* Simple Footer */}
+      {/* Structured Responsive Footer */}
       <footer className="home-footer">
-        <div className="home-container home-footer-inner">
-          <div className="stack" style={{ gap: 4 }}>
-            <Logo />
-            <span className="muted text-xs">
-              © 2026 BrieflyPicked · Hire on observed proof, not resume claims.
-            </span>
+        <div className="home-container">
+          <div className="home-footer-grid">
+            <div className="home-footer-brand">
+              <Logo />
+              <p className="home-footer-tagline">Hire on evidence</p>
+            </div>
+
+            <div className="home-footer-col">
+              <h3 className="home-footer-heading">Product</h3>
+              <a href="#product" className="home-footer-link">Product</a>
+              <a href="#how-it-works" className="home-footer-link">How it works</a>
+              <a href="#audiences" className="home-footer-link">For Agencies</a>
+            </div>
+
+            <div className="home-footer-col">
+              <h3 className="home-footer-heading">Company</h3>
+              <Link href="/privacy" className="home-footer-link">Privacy</Link>
+              <Link href="/terms" className="home-footer-link">Terms</Link>
+              <a href="mailto:hello@brieflypicked.com" className="home-footer-link">Contact</a>
+            </div>
           </div>
-          <div className="home-footer-links">
-            <a href="#product">Product</a>
-            <a href="#how-it-works">How it works</a>
-            <Link href="/privacy">Privacy</Link>
-            <Link href="/terms">Terms</Link>
-            <a href="mailto:hello@brieflypicked.com">Contact</a>
+
+          <div className="home-footer-bottom">
+            <span className="muted text-xs">© 2026 BrieflyPicked. All rights reserved.</span>
           </div>
         </div>
       </footer>
