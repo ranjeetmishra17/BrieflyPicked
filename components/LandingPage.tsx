@@ -1,56 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Building2, Check, Home, Layers, LayoutDashboard, Lock, Menu, Sparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  ChevronRight,
+  Heart,
+  Home,
+  Layers,
+  LayoutDashboard,
+  Lock,
+  Play,
+  Sparkles,
+} from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Logo } from "@/components/Logo";
 
-const SAMPLE_CANDIDATES = [
-  { name: "Aarav Kapoor", short: "Aarav", verified: true },
-  { name: "Maria Chen", short: "Maria", verified: true },
-  { name: "Liam Park", short: "Liam", verified: false },
-  { name: "Priya Singh", short: "Priya", verified: true },
-] as const;
-
-const CODE_LINES = [
-  "export function useCartSummary(items: CartItem[]) {",
-  "  return useMemo(() => {",
-  "    const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);",
-  "    const tax = Math.round(subtotal * 0.18);",
-  "    return { subtotal, tax, total: subtotal + tax };",
-  "  }, [items]);",
-  "}",
-  "// Profiler: checkout re-renders 12 -> 7 (-42%)",
-];
-
-const CHAIN_STEPS = [
+const STEPS = [
   {
-    id: 0,
     num: "01",
-    label: "Setup",
     title: "Add role & candidate",
-    desc: "Save the JD, upload a private resume, and pin the claims you want verified.",
-    artifact: "Resume claim pinned · Signed URL expires in 120s",
-    status: "Ready",
+    desc: "Save the job requirement, upload a private resume, and pin the exact claims you want verified.",
+    person: "Aarav Kapoor",
+    roleLabel: "Senior Frontend (sample)",
+    evidence: "Resume claim pinned · Signed URL expires in 120s",
+    verified: false,
   },
   {
-    id: 1,
     num: "02",
-    label: "Interview",
     title: "Run live technical round",
-    desc: "Candidate joins via an expiring guest link. Code, tests, and notes stay in one room.",
-    artifact: "useCartSummary.ts · 4/4 tests passed · Note saved",
-    status: "In progress",
+    desc: "Candidates join through an expiring guest link with code, test results, and notes in one room.",
+    person: "Maria Chen",
+    roleLabel: "Backend Engineer (sample)",
+    evidence: "useCartSummary.ts · 4/4 tests passed · Note saved",
+    verified: true,
   },
   {
-    id: 2,
     num: "03",
-    label: "Decision",
     title: "Review & decide",
-    desc: "Inspect evidence-linked scores, share a single report link, and record the human call.",
-    artifact: "Logic 8.4/10 · Advance recorded by hiring lead",
-    status: "Completed",
+    desc: "Inspect evidence-linked scores, share a single report link, and record the human hiring call.",
+    person: "Priya Singh",
+    roleLabel: "Fullstack Engineer (sample)",
+    evidence: "Logic 8.4/10 · Human Advance recorded",
+    verified: true,
   },
 ] as const;
 
@@ -63,14 +57,11 @@ export function LandingPage({
   onEnterDemo?: () => void;
   isAuthenticated?: boolean;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [showMobileNav, setShowMobileNav] = useState(false);
-  const [activeAnchor, setActiveAnchor] = useState<"home" | "product" | "how-it-works" | "audiences">("home");
-  const [beat, setBeat] = useState(0);
-  const [score, setScore] = useState(0);
-  const [activeStep, setActiveStep] = useState(1);
-  const heroRef = useRef<HTMLElement | null>(null);
+  const [activeAnchor, setActiveAnchor] = useState<
+    "home" | "product" | "how-it-works" | "audiences"
+  >("home");
 
   useEffect(() => {
     const onScroll = () => {
@@ -83,402 +74,242 @@ export function LandingPage({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setBeat(6);
-      setScore(8.4);
-      return;
-    }
-    const timer = setInterval(() => {
-      setBeat((b) => (b + 1) % 7);
-    }, 1500);
-    return () => clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setScore(8.4);
-      return;
-    }
-    if (beat < 4) {
-      setScore(0);
-      return;
-    }
-    if (beat > 4) {
-      setScore(8.4);
-      return;
-    }
-    let frame = 0;
-    const total = 12;
-    const counter = setInterval(() => {
-      frame += 1;
-      setScore(frame >= total ? 8.4 : Number(((8.4 * frame) / total).toFixed(1)));
-      if (frame >= total) clearInterval(counter);
-    }, 40);
-    return () => clearInterval(counter);
-  }, [beat]);
-
-  const currentStep = CHAIN_STEPS[activeStep];
-
   return (
-    <div className={`home-shell ${showMobileNav ? "has-mobile-dock" : ""}`}>
-      {/* Sticky Top Navigation */}
-      <header className={`home-nav ${scrolled ? "scrolled" : ""}`}>
-        <div className="home-container home-nav-inner">
+    <div className="bp-home">
+      {/* Clean Sticky Header */}
+      <header className={`bp-home-nav ${scrolled ? "scrolled" : ""}`}>
+        <div className="bp-home-container bp-home-nav-inner">
           <Link href="/" style={{ textDecoration: "none", display: "inline-flex" }}>
             <Logo />
           </Link>
 
-          <nav className="home-nav-links" aria-label="Primary navigation">
+          <nav className="bp-home-nav-links" aria-label="Primary navigation">
             <a href="#product">Product</a>
             <a href="#how-it-works">How it works</a>
             <a href="#audiences">For Agencies</a>
           </nav>
 
-          <div className="home-nav-actions">
+          <div className="bp-home-nav-actions">
             {isAuthenticated ? (
-              <Link href="/app" className="btn sm">
-                Open dashboard
+              <Link href="/app" className="bp-pill-btn">
+                Open dashboard <ArrowRight size={14} />
               </Link>
             ) : (
               <>
-                <Link href="/login" className="btn ghost sm">
+                <Link href="/login" className="bp-nav-text-link">
                   Log in
                 </Link>
-                <Link href="/signup" className="btn sm">
-                  Get started
+                <Link href="/signup" className="bp-pill-btn">
+                  Get started <ArrowRight size={14} />
                 </Link>
               </>
             )}
           </div>
-
-          <div className="home-mobile-header-actions">
-            {isAuthenticated ? (
-              <Link href="/app" className="btn sm">
-                Open dashboard
-              </Link>
-            ) : (
-              <>
-                <Link href="/login" className="btn secondary sm">
-                  Log in
-                </Link>
-                <Link href="/signup" className="btn sm">
-                  Get started
-                </Link>
-              </>
-            )}
-          </div>
-
-          <button
-            type="button"
-            className="home-menu-btn"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((o) => !o)}
-          >
-            {menuOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
         </div>
-
-        {menuOpen && (
-          <div className="home-mobile-menu">
-            <a href="#product" onClick={() => setMenuOpen(false)}>
-              Product
-            </a>
-            <a href="#how-it-works" onClick={() => setMenuOpen(false)}>
-              How it works
-            </a>
-            <a href="#audiences" onClick={() => setMenuOpen(false)}>
-              For Agencies
-            </a>
-            <div className="home-mobile-menu-actions">
-              {isAuthenticated ? (
-                <Link href="/app" className="btn" style={{ flex: 1 }}>
-                  Open dashboard
-                </Link>
-              ) : (
-                <>
-                  <Link href="/login" className="btn secondary" style={{ flex: 1 }}>
-                    Log in
-                  </Link>
-                  <Link href="/signup" className="btn" style={{ flex: 1 }}>
-                    Get started
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-        )}
       </header>
 
       <main>
-        {/* Minimal Light Hero with Coherent React/Performance Interview Preview */}
-        <section ref={heroRef} id="product" className="home-hero">
-          <div className="home-container home-hero-grid">
-            <div className="home-hero-copy">
-              <span className="home-pill">
-                <span className="home-pill-dot" aria-hidden="true" />
-                Evidence-based technical interviews
+        {/* HERO — Minimal final version with soft circles & orbit accent */}
+        <section id="product" className="bp-hero">
+          <div className="bp-hero-orb bp-hero-orb-tr" aria-hidden="true" />
+          <div className="bp-hero-orb bp-hero-orb-bl" aria-hidden="true" />
+          <div className="bp-hero-orbit" aria-hidden="true">
+            <span className="bp-hero-orbit-dot" />
+          </div>
+
+          <div className="bp-home-container bp-hero-inner">
+            <span className="bp-hero-pill">
+              <span className="bp-hero-pill-dot" aria-hidden="true" />
+              Evidence-based technical interviews
+            </span>
+
+            <h1 className="bp-hero-title">
+              Hire on{" "}
+              <span className="bp-hero-accent">
+                evidence,
+                <svg
+                  className="bp-hero-underline"
+                  viewBox="0 0 220 12"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2 9C62 2.5 158 2 218 8.5"
+                    stroke="currentColor"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </span>
+              <br />
+              not resume claims.
+            </h1>
 
-              <h1 className="home-headline">
-                Hire on <span className="evidence-word">evidence</span>,<br />not resume claims.
-              </h1>
+            <p className="bp-hero-lead">
+              Keep the resume claim, job requirement, live coding round, and evaluation report in
+              one workspace.
+            </p>
 
-              <p className="home-lead">
-                Keep the resume claim, job requirement, live coding round, and evaluation report in
-                one workspace — so hiring decisions rest on observed proof.
-              </p>
-
-              <div className="home-hero-actions">
-                <Link href="/signup" className="btn">
-                  Get started <ArrowRight size={15} />
-                </Link>
-                <a href="#how-it-works" className="btn secondary">
-                  See how it works
-                </a>
-                {demoAvailable && onEnterDemo && (
-                  <button type="button" className="btn ghost" onClick={onEnterDemo}>
-                    Open demo
-                  </button>
-                )}
-              </div>
-
-              <div className="sample-avatar-row" aria-label="Sample candidate placeholders">
-                <div className="avatar-stack">
-                  {SAMPLE_CANDIDATES.map((person) => (
-                    <span className="avatar-chip" key={person.name}>
-                      <Avatar
-                        name={person.name}
-                        size={36}
-                        verified={person.verified}
-                        title={`${person.name} (sample placeholder)`}
-                      />
-                      <span className="avatar-chip-name">{person.short}</span>
-                    </span>
-                  ))}
-                </div>
-                <span className="home-trust">Sample candidates evaluated on evidence</span>
-              </div>
+            <div className="bp-hero-cta-row">
+              <Link href="/signup" className="bp-pill-btn bp-pill-btn-lg">
+                Get started <ArrowRight size={16} />
+              </Link>
+              {demoAvailable && onEnterDemo && (
+                <button
+                  type="button"
+                  className="bp-pill-btn bp-pill-btn-ghost"
+                  onClick={onEnterDemo}
+                >
+                  Open demo
+                </button>
+              )}
             </div>
 
-            <div className="preview-card" aria-label="Interview Room preview">
-              <div className="preview-header">
-                <div className="preview-person">
-                  <Avatar
-                    name="Aarav Kapoor"
-                    size={44}
-                    verified
-                    title="Aarav Kapoor (sample)"
-                  />
+            <a href="#how-it-works" className="bp-hero-watch">
+              <span>See how it works</span>
+              <span className="bp-hero-play" aria-hidden="true">
+                <Play size={13} fill="currentColor" />
+              </span>
+            </a>
+          </div>
+        </section>
+
+        {/* HOW IT WORKS — 3 Editorial Steps with sample avatars */}
+        <section id="how-it-works" className="bp-section">
+          <div className="bp-home-container">
+            <div className="bp-section-head">
+              <span className="bp-eyebrow">How it works</span>
+              <h2 className="bp-section-title">One evidence chain, start to finish</h2>
+            </div>
+
+            <div className="bp-steps-grid">
+              {STEPS.map((step) => (
+                <article className="bp-step-card" key={step.num}>
+                  <div className="bp-step-top">
+                    <span className="bp-step-num">{step.num}</span>
+                    {step.verified && (
+                      <span className="bp-verified-chip">
+                        <Check size={11} strokeWidth={3} aria-hidden="true" />
+                        Verified
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="bp-step-title">{step.title}</h3>
+                  <p className="bp-step-desc">{step.desc}</p>
+                  <div className="bp-step-footer">
+                    <Avatar
+                      name={step.person}
+                      size={28}
+                      verified={step.verified}
+                      title={`${step.person} (sample)`}
+                    />
+                    <div className="bp-step-meta">
+                      <span className="bp-step-person">{step.person}</span>
+                      <span className="bp-step-evidence mono">{step.evidence}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* REPORT EXCERPT PROOF — Sample card with avatar + share row */}
+        <section className="bp-section bp-section-tinted">
+          <div className="bp-home-container">
+            <div className="bp-report-excerpt">
+              <div className="bp-report-head">
+                <div className="bp-report-person">
+                  <Avatar name="Aarav Kapoor" size={44} verified title="Aarav Kapoor (sample)" />
                   <div>
-                    <div className="preview-name">
+                    <div className="bp-report-name">
                       Aarav Kapoor <span className="sample-tag">(sample)</span>
                     </div>
-                    <div className="preview-role">Senior Frontend Engineer · React Performance</div>
+                    <div className="muted text-sm">
+                      Senior Frontend Engineer · React Performance
+                    </div>
                   </div>
                 </div>
-                <span className="badge mono preview-file-badge">useCartSummary.ts</span>
-                <span className="preview-verified-pill">
+                <span className="bp-verified-chip">
                   <Check size={11} strokeWidth={3} aria-hidden="true" />
                   Claim Verified
                 </span>
               </div>
 
-              <div className="preview-context">
-                <div className={`preview-item ${beat === 0 ? "active-blue" : ""}`}>
-                  <div className="preview-label">Resume claim</div>
-                  <div className="preview-text">
-                    Cut checkout re-renders by 42% with memoized selectors.
-                  </div>
-                </div>
-                <div className={`preview-item ${beat === 1 ? "active-blue" : ""}`}>
-                  <div className="preview-label">JD requirement</div>
-                  <div className="preview-text">
-                    Optimize React state updates and prevent stale closures.
-                  </div>
-                </div>
-              </div>
-
-              <pre className="preview-code" aria-label="React memoization code preview">
-                {CODE_LINES.map((line, i) => (
-                  <span
-                    key={line}
-                    className={`preview-code-line ${beat >= 2 || i < 2 ? "shown" : ""}`}
-                    style={{ transitionDelay: `${beat === 2 ? i * 55 : 0}ms` }}
-                  >
-                    {line}
-                  </span>
-                ))}
-              </pre>
-
-              <p
-                className="preview-note"
-                style={{ opacity: beat >= 3 ? 1 : 0.78, transition: "opacity 320ms ease" }}
-              >
-                Rubric: Correctness 9 · Edge cases 8 · Complexity 8.5 · Comm 8 — &ldquo;Kept derived
-                totals out of component state.&rdquo;
+              <p className="bp-report-quote">
+                &ldquo;Memoized selector prevented unnecessary checkout re-renders — cut renders by
+                42% with 4/4 tests passing.&rdquo;
               </p>
 
-              <div className="preview-progress" aria-hidden="true">
-                <div
-                  className={`preview-progress-bar ${beat >= 5 ? "verified" : ""}`}
-                  style={{ width: beat >= 4 ? "84%" : beat >= 3 ? "50%" : "22%" }}
-                />
-              </div>
-
-              {/* Compact Mobile Final-State Metrics (always Verified/Advance, zero Pending) */}
-              <div className="mobile-hero-metrics" aria-label="Sample verified interview metrics">
-                <div className="mhm-item">
-                  <span className="mhm-k">Tests</span>
-                  <span className="mhm-v">4/4</span>
+              <div className="bp-report-metrics">
+                <div className="bp-metric-pill">
+                  <span className="bp-metric-k">Tests</span>
+                  <span className="bp-metric-v mono">4/4</span>
                 </div>
-                <div className="mhm-item">
-                  <span className="mhm-k">Logic</span>
-                  <span className="mhm-v">8.4/10</span>
+                <div className="bp-metric-pill">
+                  <span className="bp-metric-k">Logic score</span>
+                  <span className="bp-metric-v mono">8.4/10</span>
                 </div>
-                <div className="mhm-item mhm-decision">
-                  <span className="mhm-k">Decision</span>
-                  <span className="mhm-pill">Advance</span>
+                <div className="bp-metric-pill bp-metric-advance">
+                  <span className="bp-metric-k">Decision</span>
+                  <span className="bp-metric-v">Advance</span>
                 </div>
               </div>
 
-              {/* Integrated Verdict Rail (desktop animated story) */}
-              <div className="verdict-rail">
-                <div className={`verdict-cell ${beat >= 5 ? "verified" : beat >= 0 ? "lit" : ""}`}>
-                  <span className="verdict-k">Claim</span>
-                  <span className="verdict-v">
-                    {beat >= 5 ? (
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                        <Check size={12} /> Verified
-                      </span>
-                    ) : (
-                      "Reviewing"
-                    )}
-                  </span>
-                </div>
-
-                <div className={`verdict-cell ${beat >= 3 ? "verified" : ""}`}>
-                  <span className="verdict-k">Tests</span>
-                  <span className="verdict-v">{beat >= 3 ? "4/4 passed" : "Pending"}</span>
-                </div>
-
-                <div className={`verdict-cell ${beat >= 4 ? "lit" : ""}`}>
-                  <span className="verdict-k">Logic score</span>
-                  <span className="verdict-v">{score > 0 ? `${score.toFixed(1)}/10` : "—"}</span>
-                </div>
-
-                <div className={`verdict-cell ${beat >= 6 ? "decision" : ""}`}>
-                  <span className="verdict-k">Decision</span>
-                  <span className="verdict-v">{beat >= 6 ? "Advance" : "Pending"}</span>
-                </div>
+              <div className="bp-report-share-row">
+                <span className="bp-share-link mono">
+                  <Lock size={13} aria-hidden="true" />
+                  report/k8x2m…
+                </span>
+                <span className="muted text-xs">Single report · Expires in 7d</span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Horizontal Evidence Chain Workflow */}
-        <section id="how-it-works" className="home-section">
-          <div className="home-container">
-            <h2 className="home-h2">One evidence chain, start to finish</h2>
-
-            <div className="chain-grid" role="tablist" aria-label="Evidence workflow">
-              {CHAIN_STEPS.map((s, idx) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeStep === idx}
-                  className={`chain-step ${activeStep === idx ? "active" : ""}`}
-                  onClick={() => setActiveStep(idx)}
-                >
-                  <div className="chain-head">
-                    <span className="chain-num">{s.num}</span>
-                    <span className="chain-time">{s.label}</span>
-                  </div>
-                  <strong style={{ fontSize: 15, color: "var(--ink)" }}>{s.title}</strong>
-                  <span className="muted text-sm">{s.desc}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="chain-panel" role="tabpanel">
-              <div className="stack" style={{ gap: 2 }}>
-                <span className="text-xs muted">Sample output</span>
-                <strong className="mono text-sm">{currentStep.artifact}</strong>
-              </div>
-              <span className="badge solid">{currentStep.status}</span>
-            </div>
-          </div>
-        </section>
-
-        {/* Visually Distinct Audience Section */}
-        <section id="audiences" className="home-section">
-          <div className="home-container">
-            <div className="audience-split">
-              <div className="audience-agency">
-                <h3>For hiring agencies</h3>
-                <p className="muted text-sm">
-                  Organize roles by client and share expiring, read-only evidence reports without
-                  exposing the rest of your pipeline.
+        {/* AUDIENCES — Equal height Agency + Company cards */}
+        <section id="audiences" className="bp-section">
+          <div className="bp-home-container">
+            <div className="bp-audience-grid">
+              <div className="bp-audience-card">
+                <span className="bp-eyebrow">For hiring agencies</span>
+                <h3 className="bp-audience-title">Share proof per client, not your pipeline.</h3>
+                <p className="bp-audience-desc">
+                  Organize roles by client and send expiring, read-only report links that show only
+                  that one candidate&apos;s evidence.
                 </p>
-                <div className="audience-share-mock">
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <Lock size={13} /> report/k8x2m…
-                  </span>
-                  <span className="muted">Single report · Expires in 7d</span>
-                </div>
-                <Link href="/signup?type=agency" className="home-link">
-                  Create agency workspace →
+                <Link href="/signup?type=agency" className="bp-pill-btn bp-pill-btn-outline">
+                  Create agency workspace <ArrowRight size={14} />
                 </Link>
               </div>
 
-              <div className="audience-startup">
-                <div className="stack" style={{ gap: 10 }}>
-                  <h3>For startups &amp; companies</h3>
-                  <p className="muted text-sm">
-                    Run consistent rounds across interviewers using one rubric, private resumes, and
-                    audited human hiring decisions.
-                  </p>
-                </div>
-                <Link href="/signup?type=company" className="home-link">
-                  Create company workspace →
+              <div className="bp-audience-card">
+                <span className="bp-eyebrow">For startups &amp; companies</span>
+                <h3 className="bp-audience-title">Run consistent rounds across your team.</h3>
+                <p className="bp-audience-desc">
+                  Keep private resumes, live coding, structured rubrics, and audited human hiring
+                  decisions inside one workspace.
+                </p>
+                <Link href="/signup?type=company" className="bp-pill-btn bp-pill-btn-outline">
+                  Create company workspace <ArrowRight size={14} />
                 </Link>
               </div>
             </div>
           </div>
         </section>
 
-        {/* One Specific Proof Artifact (anonymized report excerpt) */}
-        <section className="home-section">
-          <div className="home-container">
-            <div className="proof-bar">
-              <span className="proof-person">
-                <Avatar name="Aarav Kapoor" size={28} verified title="Sample candidate" />
-                <span className="mono text-xs muted">REPORT EXCERPT · SAMPLE</span>
-              </span>
-              <span className="text-sm">
-                &ldquo;Memoized selector prevented unnecessary checkout renders — <strong>4/4</strong>{" "}
-                tests passed.&rdquo;
-              </span>
-              <span className="mono text-xs" style={{ color: "var(--success)", fontWeight: 600 }}>
-                8.4/10 · Advance recorded
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* Deep Ink-Blue Final CTA */}
-        <section className="home-section">
-          <div className="home-container">
-            <div className="home-cta-deep">
+        {/* FINAL CTA — Dark navy rounded card */}
+        <section className="bp-section bp-section-cta">
+          <div className="bp-home-container">
+            <div className="bp-cta-card">
               <div>
-                <h2>Start hiring with evidence.</h2>
-                <p>Create an agency or company workspace in under two minutes.</p>
+                <h2 className="bp-cta-title">Start hiring with evidence.</h2>
+                <p className="bp-cta-desc">
+                  Create an agency or company workspace in under two minutes.
+                </p>
               </div>
-              <Link href="/signup" className="btn-white">
+              <Link href="/signup" className="bp-pill-btn bp-pill-btn-white">
                 Get started <ArrowRight size={15} />
               </Link>
             </div>
@@ -486,40 +317,101 @@ export function LandingPage({
         </section>
       </main>
 
-      {/* Structured Responsive Footer */}
-      <footer className="home-footer">
-        <div className="home-container">
-          <div className="home-footer-grid">
-            <div className="home-footer-brand">
-              <Logo />
-              <p className="home-footer-tagline">Hire on evidence</p>
-            </div>
+      {/* FOOTER — Matching exact reference layout */}
+      <footer className="bp-footer">
+        <div className="bp-footer-arc bp-footer-arc-tr" aria-hidden="true" />
+        <div className="bp-footer-arc bp-footer-arc-br" aria-hidden="true" />
 
-            <div className="home-footer-col">
-              <h3 className="home-footer-heading">Product</h3>
-              <div className="home-footer-row">
-                <a href="#product" className="home-footer-link">Product</a>
-                <span className="home-footer-sep" aria-hidden="true">·</span>
-                <a href="#how-it-works" className="home-footer-link">How it works</a>
-                <span className="home-footer-sep" aria-hidden="true">·</span>
-                <a href="#audiences" className="home-footer-link">Agencies</a>
-              </div>
-            </div>
-
-            <div className="home-footer-col">
-              <h3 className="home-footer-heading">Company</h3>
-              <div className="home-footer-row">
-                <Link href="/privacy" className="home-footer-link">Privacy</Link>
-                <span className="home-footer-sep" aria-hidden="true">·</span>
-                <Link href="/terms" className="home-footer-link">Terms</Link>
-                <span className="home-footer-sep" aria-hidden="true">·</span>
-                <a href="mailto:hello@brieflypicked.com" className="home-footer-link">Contact</a>
-              </div>
+        <div className="bp-home-container bp-footer-inner">
+          <div className="bp-footer-top">
+            <Logo />
+            <p className="bp-footer-tagline">Smarter hiring. Backed by evidence.</p>
+            <div className="bp-social-row" aria-label="Social links">
+              <a
+                href="https://www.linkedin.com"
+                target="_blank"
+                rel="noreferrer"
+                className="bp-social-circle"
+                aria-label="LinkedIn"
+              >
+                <span aria-hidden="true">in</span>
+              </a>
+              <a
+                href="https://github.com"
+                target="_blank"
+                rel="noreferrer"
+                className="bp-social-circle"
+                aria-label="GitHub"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                </svg>
+              </a>
+              <a
+                href="https://www.youtube.com"
+                target="_blank"
+                rel="noreferrer"
+                className="bp-social-circle"
+                aria-label="YouTube"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M21.582 6.186a2.506 2.506 0 0 0-1.768-1.768C18.254 4 12 4 12 4s-6.254 0-7.814.418a2.506 2.506 0 0 0-1.768 1.768C2 7.746 2 12 2 12s0 4.254.418 5.814a2.506 2.506 0 0 0 1.768 1.768C5.746 20 12 20 12 20s6.254 0 7.814-.418a2.506 2.506 0 0 0 1.768-1.768C22 16.254 22 12 22 12s0-4.254-.418-5.814ZM10 15.464V8.536L16 12l-6 3.464Z" />
+                </svg>
+              </a>
+              <a
+                href="https://x.com"
+                target="_blank"
+                rel="noreferrer"
+                className="bp-social-circle"
+                aria-label="X"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231Zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77Z" />
+                </svg>
+              </a>
             </div>
           </div>
 
-          <div className="home-footer-bottom">
+          <div className="bp-footer-cols">
+            <div className="bp-footer-col">
+              <h3 className="bp-footer-heading">PRODUCT</h3>
+              <a href="#how-it-works" className="bp-footer-link">
+                <span>How it works</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </a>
+              <a href="#product" className="bp-footer-link">
+                <span>Product</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </a>
+              <a href="#audiences" className="bp-footer-link">
+                <span>Agencies</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </a>
+            </div>
+
+            <div className="bp-footer-col">
+              <h3 className="bp-footer-heading">COMPANY</h3>
+              <Link href="/privacy" className="bp-footer-link">
+                <span>Privacy</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </Link>
+              <Link href="/terms" className="bp-footer-link">
+                <span>Terms</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </Link>
+              <a href="mailto:hello@brieflypicked.com" className="bp-footer-link">
+                <span>Contact</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <div className="bp-footer-bottom">
             <span className="muted text-xs">© 2026 BrieflyPicked. All rights reserved.</span>
+            <span className="bp-made-pill">
+              <Heart size={13} aria-hidden="true" />
+              Made for better hiring
+            </span>
           </div>
         </div>
       </footer>
