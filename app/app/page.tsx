@@ -179,6 +179,26 @@ export default function Home() {
   );
   const [stageFilter, setStageFilter] = useState<Stage | "All">("All");
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [showInlineClient, setShowInlineClient] = useState(false);
+
+  useEffect(() => {
+    if (!switcherOpen) return;
+    function onDocClick(e: MouseEvent) {
+      const target = e.target as HTMLElement | null;
+      if (target && !target.closest(".workspace-switcher")) {
+        setSwitcherOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setSwitcherOpen(false);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [switcherOpen]);
   const [code, setCode] = useState(starterCode);
   const [tests, setTests] = useState<TestResult[]>([]);
   const [notes, setNotes] = useState("");
@@ -1880,9 +1900,18 @@ export default function Home() {
                 </div>
                 <div className="metric-tile">
                   <div className="metric-tile-meta">
-                    <span className="muted text-xs">Technical round</span>
+                    <span className="muted text-xs">Technical rounds</span>
                     <span className="metric-value">
-                      {state.candidates.filter((c) => c.stage === "Technical").length}
+                      {
+                        state.candidates.filter(
+                          (c) =>
+                            c.stage === "Technical" ||
+                            c.stage === "Report Ready" ||
+                            c.stage === "Offer" ||
+                            state.reports.some((r) => r.candidateId === c.id) ||
+                            sessions.some((s) => s.candidateId === c.id && s.status === "completed")
+                        ).length
+                      }
                     </span>
                   </div>
                   <span className="metric-tile-icon" aria-hidden="true">
@@ -2032,6 +2061,26 @@ export default function Home() {
                         ))}
                       </select>
                     </div>
+                    {state.workspace.type === "agency" && (
+                      <div className="field">
+                        <label htmlFor="cand-client">Client (from role)</label>
+                        <input
+                          id="cand-client"
+                          className="input"
+                          readOnly
+                          value={(() => {
+                            const selectedRole = state.roles.find(
+                              (r) => r.id === (newCandidate.roleId || state.roles[0]?.id)
+                            );
+                            const matchedClient = state.clients.find(
+                              (c) => c.id === selectedRole?.clientId
+                            );
+                            return matchedClient?.name ?? "No client assigned";
+                          })()}
+                          style={{ background: "var(--surface-subtle)", color: "var(--muted)" }}
+                        />
+                      </div>
+                    )}
                     <div className="field">
                       <label htmlFor="cand-claims">Resume claims (comma-separated)</label>
                       <input
@@ -2373,11 +2422,11 @@ export default function Home() {
                           </div>
                           <button
                             type="button"
-                            className="btn ghost sm"
+                            className="btn ghost sm btn-danger-text"
                             onClick={() => void deleteRole(item.id)}
-                            aria-label={`Remove role ${item.title}`}
+                            aria-label={`Delete role ${item.title}`}
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={14} /> Delete
                           </button>
                         </div>
                       ))}
@@ -2402,14 +2451,45 @@ export default function Home() {
                           id="role-client"
                           className="input"
                           value={newRole.clientId}
-                          onChange={(e) => setNewRole({ ...newRole, clientId: e.target.value })}
+                          onChange={(e) => {
+                            if (e.target.value === "__add_new__") {
+                              setShowInlineClient(true);
+                              return;
+                            }
+                            setNewRole({ ...newRole, clientId: e.target.value });
+                          }}
                         >
+                          {state.clients.length === 0 && (
+                            <option value="">No clients yet</option>
+                          )}
                           {state.clients.map((client) => (
                             <option key={client.id} value={client.id}>
                               {client.name}
                             </option>
                           ))}
+                          <option value="__add_new__">+ Add new client</option>
                         </select>
+                        {(showInlineClient || state.clients.length === 0) && (
+                          <div className="row" style={{ gap: 6, marginTop: 6 }}>
+                            <input
+                              className="input"
+                              placeholder="New client name"
+                              aria-label="New client name"
+                              value={newClient}
+                              onChange={(e) => setNewClient(e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="btn secondary sm"
+                              onClick={async () => {
+                                await addClient();
+                                setShowInlineClient(false);
+                              }}
+                            >
+                              Add
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                     <div className="field">
@@ -2937,17 +3017,16 @@ export default function Home() {
                             <div>
                               <h3 style={{ marginBottom: 8 }}>Dimension breakdown</h3>
                               {activeReport.dimensions.map((dim) => (
-                                <div className="hairline-row" key={dim.key}>
-                                  <span>
+                                <div className="report-dim-row" key={dim.key}>
+                                  <div className="report-dim-meta">
                                     <strong>{dim.label}</strong>
-                                    <br />
-                                    <span className="muted" style={{ fontSize: 13 }}>
-                                      {dim.evidence}
-                                    </span>
-                                  </span>
-                                  <span className="row" style={{ gap: 8 }}>
-                                    <span className="badge">{dim.confidence}</span>
-                                    <span className="badge gold mono">{dim.score}/10</span>
+                                    <div className="row" style={{ gap: 6 }}>
+                                      <span className="badge gold mono">{dim.score}/10</span>
+                                      <span className="badge">{dim.confidence}</span>
+                                    </div>
+                                  </div>
+                                  <span className="muted" style={{ fontSize: 13.5, lineHeight: 1.55 }}>
+                                    {dim.evidence}
                                   </span>
                                 </div>
                               ))}
@@ -3398,11 +3477,11 @@ export default function Home() {
                             </span>
                             <button
                               type="button"
-                              className="btn ghost sm"
+                              className="btn ghost sm btn-danger-text"
                               onClick={() => void deleteClient(client.id)}
-                              aria-label={`Remove client ${client.name}`}
+                              aria-label={`Delete client ${client.name}`}
                             >
-                              <Trash2 size={14} />
+                              <Trash2 size={14} /> Delete
                             </button>
                           </div>
                         ))}
