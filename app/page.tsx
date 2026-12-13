@@ -189,8 +189,6 @@ export default function Home() {
   const [actionBanner, setActionBanner] = useState("");
 
   function recordActionClick(action: string) {
-    const stamp = new Date().toLocaleTimeString();
-    setActionBanner(`Clicked: ${action} at ${stamp}`);
     const payload = {
       action,
       liveMode,
@@ -200,7 +198,11 @@ export default function Home() {
       hasRoleId: Boolean(role?.id),
       isCompleted: isSessionCompleted,
     };
-    console.info("[ACTION CLICK]", payload);
+    if (process.env.NODE_ENV !== "production") {
+      const stamp = new Date().toLocaleTimeString();
+      setActionBanner(`Clicked: ${action} at ${stamp}`);
+      console.info("[ACTION CLICK]", payload);
+    }
     if (liveMode) {
       try {
         void fetch("/api/debug/action-click", {
@@ -1488,14 +1490,26 @@ export default function Home() {
         setError(data.error ?? "Failed to update offer status.");
         return;
       }
-      setState((current) => ({
-        ...current,
-        offers: current.offers.map((item) => (item.id === offerId ? data.offer! : item)),
-      }));
-      if (data.emailStatus && !data.emailStatus.ok) {
-        setError(`Offer updated, but email failed: ${data.emailStatus.error ?? "Delivery error"}`);
-      } else if (data.emailStatus?.mode === "log-only") {
-        setMessage("Offer sent (email logged — provider not configured).");
+      if (status === "Sent" && data.emailStatus && !data.emailStatus.ok) {
+        setState((current) => ({
+          ...current,
+          offers: current.offers.map((item) =>
+            item.id === offerId ? { ...data.offer!, status: "Draft" } : item
+          ),
+        }));
+        setError(
+          `Email failed — retry. Status kept as Draft: ${data.emailStatus.error ?? "Delivery error"}`
+        );
+      } else {
+        setState((current) => ({
+          ...current,
+          offers: current.offers.map((item) => (item.id === offerId ? data.offer! : item)),
+        }));
+        if (data.emailStatus?.mode === "log-only") {
+          setMessage("Offer saved (email logged — provider not configured).");
+        } else if (data.emailStatus?.ok) {
+          setMessage("Offer email sent.");
+        }
       }
       return;
     }
@@ -1732,6 +1746,9 @@ export default function Home() {
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setQuery("");
+                  }}
                   placeholder="Search candidates or roles"
                   aria-label="Search candidates, roles and clients"
                 />
@@ -2515,7 +2532,7 @@ export default function Home() {
                 </div>
               )}
 
-              {actionBanner && (
+              {process.env.NODE_ENV !== "production" && actionBanner && (
                 <div className="notice row wrap" role="status" data-testid="action-banner">
                   <span className="text-xs mono">{actionBanner}</span>
                   <button type="button" className="btn ghost sm" onClick={() => setActionBanner("")}>
@@ -2726,7 +2743,15 @@ export default function Home() {
                 </section>
 
                 <section className={`card stack interview-panel ${interviewTab === "notes" ? "mobile-active" : ""}`}>
-                  <h2>Notes &amp; rubric</h2>
+                  <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                    <h2>Notes &amp; rubric</h2>
+                    {liveMode && sessionSaveState === "saving" && (
+                      <span className="badge">Saving...</span>
+                    )}
+                    {liveMode && sessionSaveState === "saved" && (
+                      <span className="badge solid">Saved</span>
+                    )}
+                  </div>
                   <textarea
                     className="input"
                     value={notes}
@@ -3471,8 +3496,10 @@ export default function Home() {
                 <section className="card stack">
                   <h2>Usage</h2>
                   <p className="muted text-sm">
-                    <span className="mono">{state.reports.length}</span> reports ·{" "}
-                    <span className="mono">{state.candidates.length}</span> candidates
+                    <span className="mono">{state.reports.length}</span>{" "}
+                    {state.reports.length === 1 ? "report" : "reports"} ·{" "}
+                    <span className="mono">{state.candidates.length}</span>{" "}
+                    {state.candidates.length === 1 ? "candidate" : "candidates"}
                   </p>
                 </section>
               </div>
