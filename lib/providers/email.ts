@@ -276,6 +276,7 @@ export async function sendTemplatedEmail(payload: EmailPayload): Promise<EmailSe
     if (!res.ok) {
       throw new Error(resJson.message ?? `Email provider failed (${res.status})`);
     }
+    console.info(`[EMAIL SENT] template=${payload.template} to=${payload.to} id=${resJson.id ?? "none"}`);
     await recordAuditLog({
       workspaceId: payload.workspaceId,
       actorId: payload.actorId,

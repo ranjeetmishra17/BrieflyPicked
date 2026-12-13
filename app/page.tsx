@@ -140,7 +140,11 @@ export default function Home() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("recruiter");
   const [generatedInviteUrl, setGeneratedInviteUrl] = useState("");
-  const [guestLinkInfo, setGuestLinkInfo] = useState<{ sessionId: string; url: string } | null>(null);
+  const [guestLinkInfo, setGuestLinkInfo] = useState<{
+    sessionId: string;
+    url: string;
+    emailStatus?: { ok: boolean; label: string };
+  } | null>(null);
   const [shareLinkInfo, setShareLinkInfo] = useState<{ shareId: string; url: string } | null>(null);
   const [state, setState] = useState<DemoState>(() => (isDemoMode() ? demoState : emptyLiveState));
   const [candidateId, setCandidateId] = useState(() =>
@@ -1100,7 +1104,17 @@ export default function Home() {
         setError(data.error ?? "Failed to create candidate invite link.");
         return;
       }
-      setGuestLinkInfo({ sessionId: data.link.id, url: `${window.location.origin}${data.inviteUrl}` });
+      const emailStatus =
+        data.emailStatus && !data.emailStatus.ok
+          ? { ok: false, label: `Email failed: ${data.emailStatus.error ?? "Delivery error"}` }
+          : data.emailStatus?.mode === "log-only"
+            ? { ok: false, label: "Email logged (provider not configured)" }
+            : { ok: true, label: `Invite email sent to ${candidate.email}` };
+      setGuestLinkInfo({
+        sessionId: data.link.id,
+        url: `${window.location.origin}${data.inviteUrl}`,
+        emailStatus,
+      });
       if (data.emailStatus && !data.emailStatus.ok) {
         const hint = data.emailStatus.error?.includes("verify a domain")
           ? " Verify your domain in Resend and update EMAIL_FROM to send to external recipients."
@@ -2530,9 +2544,19 @@ export default function Home() {
 
               {liveMode && guestLinkInfo && (
                 <div className="notice row wrap">
-                  <span className="text-xs" style={{ wordBreak: "break-all" }}>
-                    Invite link: <span className="mono">{guestLinkInfo.url}</span>
-                  </span>
+                  <div className="stack" style={{ gap: 4, minWidth: 0 }}>
+                    <span className="text-xs" style={{ wordBreak: "break-all" }}>
+                      Invite link: <span className="mono">{guestLinkInfo.url}</span>
+                    </span>
+                    {guestLinkInfo.emailStatus && (
+                      <span
+                        className={guestLinkInfo.emailStatus.ok ? "badge solid" : "badge"}
+                        style={{ alignSelf: "flex-start" }}
+                      >
+                        {guestLinkInfo.emailStatus.label}
+                      </span>
+                    )}
+                  </div>
                   <div className="row" style={{ gap: 8 }}>
                     <button
                       type="button"
@@ -2621,7 +2645,10 @@ export default function Home() {
                           onChange={(e) => setResumeTextInput(e.target.value)}
                           aria-label="Resume text for claim extraction"
                         />
-                        <div className="row wrap" style={{ justifyContent: "flex-start", gap: 8 }}>
+                        <div
+                          className="row wrap"
+                          style={{ justifyContent: "flex-start", gap: 8, position: "relative", zIndex: 5 }}
+                        >
                           <button
                             type="button"
                             data-testid="extract-claims"
