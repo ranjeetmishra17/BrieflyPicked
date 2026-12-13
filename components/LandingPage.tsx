@@ -477,16 +477,24 @@ export function LandingPage({
 
             <div className="home-footer-col">
               <h3 className="home-footer-heading">Product</h3>
-              <a href="#product" className="home-footer-link">Product</a>
-              <a href="#how-it-works" className="home-footer-link">How it works</a>
-              <a href="#audiences" className="home-footer-link">For Agencies</a>
+              <div className="home-footer-row">
+                <a href="#product" className="home-footer-link">Product</a>
+                <span className="home-footer-sep" aria-hidden="true">·</span>
+                <a href="#how-it-works" className="home-footer-link">How it works</a>
+                <span className="home-footer-sep" aria-hidden="true">·</span>
+                <a href="#audiences" className="home-footer-link">Agencies</a>
+              </div>
             </div>
 
             <div className="home-footer-col">
               <h3 className="home-footer-heading">Company</h3>
-              <Link href="/privacy" className="home-footer-link">Privacy</Link>
-              <Link href="/terms" className="home-footer-link">Terms</Link>
-              <a href="mailto:hello@brieflypicked.com" className="home-footer-link">Contact</a>
+              <div className="home-footer-row">
+                <Link href="/privacy" className="home-footer-link">Privacy</Link>
+                <span className="home-footer-sep" aria-hidden="true">·</span>
+                <Link href="/terms" className="home-footer-link">Terms</Link>
+                <span className="home-footer-sep" aria-hidden="true">·</span>
+                <a href="mailto:hello@brieflypicked.com" className="home-footer-link">Contact</a>
+              </div>
             </div>
           </div>
 
