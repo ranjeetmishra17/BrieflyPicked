@@ -84,20 +84,42 @@ export async function POST(
   const hours = typeof body.expiresInHours === "number" ? body.expiresInHours : 168;
   const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 
-  const { data: session, error } = await ctx.supabase
+  const { data: activeExisting } = await ctx.supabase
     .from("interview_sessions")
-    .insert({
-      workspace_id: workspaceId,
-      candidate_id: cand.id,
-      role_id: cand.role_id,
-      interviewer_id: ctx.user.id,
-      status: "scheduled",
-      guest_token_hash: tokenHash,
-      guest_token_expires_at: expiresAt,
-      ai_assistance_policy: body.aiAssistancePolicy ?? "restricted",
-    })
     .select("id, candidate_id, role_id, status, guest_token_expires_at, created_at")
-    .single();
+    .eq("workspace_id", workspaceId)
+    .eq("candidate_id", cand.id)
+    .in("status", ["scheduled", "live"])
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const { data: session, error } = activeExisting
+    ? await ctx.supabase
+        .from("interview_sessions")
+        .update({
+          guest_token_hash: tokenHash,
+          guest_token_expires_at: expiresAt,
+          ai_assistance_policy: body.aiAssistancePolicy ?? "restricted",
+        })
+        .eq("id", activeExisting.id)
+        .eq("workspace_id", workspaceId)
+        .select("id, candidate_id, role_id, status, guest_token_expires_at, created_at")
+        .single()
+    : await ctx.supabase
+        .from("interview_sessions")
+        .insert({
+          workspace_id: workspaceId,
+          candidate_id: cand.id,
+          role_id: cand.role_id,
+          interviewer_id: ctx.user.id,
+          status: "scheduled",
+          guest_token_hash: tokenHash,
+          guest_token_expires_at: expiresAt,
+          ai_assistance_policy: body.aiAssistancePolicy ?? "restricted",
+        })
+        .select("id, candidate_id, role_id, status, guest_token_expires_at, created_at")
+        .single();
 
   if (error || !session) {
     return NextResponse.json({ error: error?.message ?? "Failed to create link" }, { status: 500 });

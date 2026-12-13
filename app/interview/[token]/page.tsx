@@ -411,9 +411,11 @@ export default function CandidateInterviewPage({ params }: { params: Promise<{ t
                 <div className="notice row wrap" style={{ gap: 8 }}>
                   <div className="row wrap" style={{ gap: 8 }}>
                     <span className="badge">
-                      {videoState?.configured
-                        ? `Video room: ${videoState.roomName}`
-                        : "Video disabled (LiveKit not configured)"}
+                      {!videoState
+                        ? "Loading video room..."
+                        : videoState.configured
+                          ? `Video room: ${videoState.roomName}`
+                          : "Video disabled (LiveKit not configured)"}
                     </span>
                     <span className={videoState?.recordingActive ? "badge solid" : "badge"}>
                       {videoState?.recordingActive
