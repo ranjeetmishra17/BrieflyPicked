@@ -403,9 +403,11 @@ export function LandingPage({
           </div>
 
           <div className="bp-footer-bottom">
-            <span className="muted text-xs">© 2026 BrieflyPicked. All rights reserved.</span>
+            <span className="muted text-xs">
+              © 2026 BrieflyPicked<span className="bp-copy-ext">. All rights reserved.</span>
+            </span>
             <span className="bp-made-pill">
-              <Heart size={13} aria-hidden="true" />
+              <Heart size={12} aria-hidden="true" />
               Made for better hiring
             </span>
           </div>
