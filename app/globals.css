@@ -4953,8 +4953,12 @@ th {
   gap: 24px;
   padding: 40px 44px;
   border-radius: 20px;
-  background: var(--ink);
+  background: var(--blue);
   color: #ffffff;
+}
+
+.bp-cta-card .bp-pill-btn-white {
+  color: var(--blue);
 }
 
 .bp-cta-title {
@@ -4969,7 +4973,7 @@ th {
 .bp-cta-desc {
   margin: 8px 0 0;
   font-size: 15px;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 /* FOOTER — Exact reference match */
