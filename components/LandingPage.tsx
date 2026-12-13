@@ -73,23 +73,14 @@ export function LandingPage({
   const heroRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10);
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 10);
+      setShowMobileNav(y >= 40);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    const el = heroRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setShowMobileNav(!entry.isIntersecting);
-      },
-      { threshold: 0.08 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -258,13 +249,15 @@ export function LandingPage({
               <div className="sample-avatar-row" aria-label="Sample candidate placeholders">
                 <div className="avatar-stack">
                   {SAMPLE_CANDIDATES.map((person) => (
-                    <Avatar
-                      key={person.name}
-                      name={person.name}
-                      size={36}
-                      verified={person.verified}
-                      title={`${person.name} (sample placeholder)`}
-                    />
+                    <span className="avatar-chip" key={person.name}>
+                      <Avatar
+                        name={person.name}
+                        size={36}
+                        verified={person.verified}
+                        title={`${person.name} (sample placeholder)`}
+                      />
+                      <span className="avatar-chip-name">{person.short}</span>
+                    </span>
                   ))}
                 </div>
                 <span className="home-trust">Sample candidates evaluated on evidence</span>
