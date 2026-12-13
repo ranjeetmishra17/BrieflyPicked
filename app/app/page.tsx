@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,10 +24,29 @@ import {
   Trash2,
   Video,
 } from "lucide-react";
-import { CodeEditor } from "@/components/CodeEditor";
 import { LandingPage } from "@/components/LandingPage";
-import { LiveKitRoomPanel } from "@/components/LiveKitRoomPanel";
 import { Logo } from "@/components/Logo";
+
+const CodeEditor = dynamic(
+  () => import("@/components/CodeEditor").then((m) => m.CodeEditor),
+  {
+    ssr: false,
+    loading: () => <div className="skeleton" style={{ height: 260, borderRadius: 10 }} />,
+  }
+);
+
+const LiveKitRoomPanel = dynamic(
+  () => import("@/components/LiveKitRoomPanel").then((m) => m.LiveKitRoomPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="card stack" style={{ padding: 14 }}>
+        <div className="skeleton" style={{ height: 22, width: 180 }} />
+        <div className="skeleton" style={{ height: 180, borderRadius: 8 }} />
+      </div>
+    ),
+  }
+);
 import { demoState, starterCode } from "@/lib/demo-data";
 import { runTwoSumTests } from "@/lib/code-runner";
 import { averageRubric, EMPTY_RUBRIC, generateDemoReport } from "@/lib/report";
@@ -1580,12 +1600,38 @@ export default function Home() {
 
   if (liveMode && !authChecked) {
     return (
-      <main className="public-shell" style={{ maxWidth: 520, paddingTop: 80 }}>
-        <div className="card stack">
+      <div className="app-shell" aria-busy="true" aria-label="Loading workspace">
+        <aside className="sidebar" aria-hidden="true">
           <Logo />
-          <p className="muted text-sm">Loading your workspace...</p>
+          <div className="skeleton" style={{ width: "100%", height: 52, borderRadius: 10 }} />
+          <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+            <div className="skeleton" style={{ width: "100%", height: 38, borderRadius: 8 }} />
+            <div className="skeleton" style={{ width: "100%", height: 38, borderRadius: 8 }} />
+            <div className="skeleton" style={{ width: "100%", height: 38, borderRadius: 8 }} />
+            <div className="skeleton" style={{ width: "100%", height: 38, borderRadius: 8 }} />
+            <div className="skeleton" style={{ width: "100%", height: 38, borderRadius: 8 }} />
+          </div>
+        </aside>
+        <div className="main-area">
+          <div className="content-header">
+            <div className="skeleton" style={{ width: 120, height: 26 }} />
+            <div className="skeleton" style={{ width: 128, height: 38, borderRadius: 10 }} />
+          </div>
+          <main className="content-body">
+            <div className="metrics-strip">
+              <div className="skeleton" style={{ height: 74, borderRadius: 14 }} />
+              <div className="skeleton" style={{ height: 74, borderRadius: 14 }} />
+              <div className="skeleton" style={{ height: 74, borderRadius: 14 }} />
+              <div className="skeleton" style={{ height: 74, borderRadius: 14 }} />
+            </div>
+            <div className="card stack" style={{ gap: 12 }}>
+              <div className="skeleton" style={{ width: "100%", height: 48, borderRadius: 10 }} />
+              <div className="skeleton" style={{ width: "100%", height: 48, borderRadius: 10 }} />
+              <div className="skeleton" style={{ width: "100%", height: 48, borderRadius: 10 }} />
+            </div>
+          </main>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -1752,6 +1798,23 @@ export default function Home() {
                   placeholder="Search candidates or roles"
                   aria-label="Search candidates, roles and clients"
                 />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setQuery("")}
+                    style={{
+                      border: 0,
+                      background: "transparent",
+                      color: "var(--muted)",
+                      padding: "4px 6px",
+                      fontSize: 16,
+                      lineHeight: 1,
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
                 {query.trim() && (
                   <div className="search-results">
                     {searchResults.length === 0 && <div className="search-empty">No matches</div>}
