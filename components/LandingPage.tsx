@@ -109,14 +109,8 @@ export function LandingPage({
       </header>
 
       <main>
-        {/* HERO — Minimal final version with soft circles & orbit accent */}
+        {/* HERO — Clean plain background */}
         <section id="product" className="bp-hero">
-          <div className="bp-hero-orb bp-hero-orb-tr" aria-hidden="true" />
-          <div className="bp-hero-orb bp-hero-orb-bl" aria-hidden="true" />
-          <div className="bp-hero-orbit" aria-hidden="true">
-            <span className="bp-hero-orbit-dot" />
-          </div>
-
           <div className="bp-home-container bp-hero-inner">
             <span className="bp-hero-pill">
               <span className="bp-hero-pill-dot" aria-hidden="true" />
@@ -322,11 +316,8 @@ export function LandingPage({
         </section>
       </main>
 
-      {/* FOOTER — Matching exact reference layout */}
+      {/* FOOTER — Clean plain background */}
       <footer className="bp-footer">
-        <div className="bp-footer-arc bp-footer-arc-tr" aria-hidden="true" />
-        <div className="bp-footer-arc bp-footer-arc-br" aria-hidden="true" />
-
         <div className="bp-home-container bp-footer-inner">
           <div className="bp-footer-top">
             <Logo />
