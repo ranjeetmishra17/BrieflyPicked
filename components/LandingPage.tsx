@@ -1,9 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ArrowRight, Check, Lock, Menu, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Building2, Check, Home, Layers, Lock, Menu, Sparkles, X } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
 import { Logo } from "@/components/Logo";
+
+const SAMPLE_CANDIDATES = [
+  { name: "Aarav Kapoor", short: "Aarav", verified: true },
+  { name: "Maria Chen", short: "Maria", verified: true },
+  { name: "Liam Park", short: "Liam", verified: false },
+  { name: "Priya Singh", short: "Priya", verified: true },
+] as const;
 
 const CODE_LINES = [
   "export function useCartSummary(items: CartItem[]) {",
@@ -57,15 +65,31 @@ export function LandingPage({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [showMobileNav, setShowMobileNav] = useState(false);
+  const [activeAnchor, setActiveAnchor] = useState<"home" | "product" | "how-it-works" | "audiences">("home");
   const [beat, setBeat] = useState(0);
   const [score, setScore] = useState(0);
   const [activeStep, setActiveStep] = useState(1);
+  const heroRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowMobileNav(!entry.isIntersecting);
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -108,7 +132,7 @@ export function LandingPage({
   const currentStep = CHAIN_STEPS[activeStep];
 
   return (
-    <div className="home-shell">
+    <div className={`home-shell ${showMobileNav ? "has-mobile-dock" : ""}`}>
       {/* Sticky Top Navigation */}
       <header className={`home-nav ${scrolled ? "scrolled" : ""}`}>
         <div className="home-container home-nav-inner">
@@ -130,6 +154,23 @@ export function LandingPage({
             ) : (
               <>
                 <Link href="/login" className="btn ghost sm">
+                  Log in
+                </Link>
+                <Link href="/signup" className="btn sm">
+                  Get started
+                </Link>
+              </>
+            )}
+          </div>
+
+          <div className="home-mobile-header-actions">
+            {isAuthenticated ? (
+              <Link href="/app" className="btn sm">
+                Open dashboard
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className="btn secondary sm">
                   Log in
                 </Link>
                 <Link href="/signup" className="btn sm">
@@ -183,7 +224,7 @@ export function LandingPage({
 
       <main>
         {/* Minimal Light Hero with Coherent React/Performance Interview Preview */}
-        <section id="product" className="home-hero">
+        <section ref={heroRef} id="product" className="home-hero">
           <div className="home-container home-hero-grid">
             <div className="home-hero-copy">
               <span className="home-pill">
@@ -214,14 +255,37 @@ export function LandingPage({
                 )}
               </div>
 
-              <p className="home-trust">For hiring agencies and engineering teams</p>
+              <div className="sample-avatar-row" aria-label="Sample candidate placeholders">
+                <div className="avatar-stack">
+                  {SAMPLE_CANDIDATES.map((person) => (
+                    <Avatar
+                      key={person.name}
+                      name={person.name}
+                      size={36}
+                      verified={person.verified}
+                      title={`${person.name} (sample placeholder)`}
+                    />
+                  ))}
+                </div>
+                <span className="home-trust">Sample candidates evaluated on evidence</span>
+              </div>
             </div>
 
             <div className="preview-card" aria-label="Interview Room preview">
               <div className="preview-header">
-                <div>
-                  <div className="preview-name">Aarav Kapoor</div>
-                  <div className="preview-role">Senior Frontend Engineer · React Performance</div>
+                <div className="preview-person">
+                  <Avatar
+                    name="Aarav Kapoor"
+                    size={44}
+                    verified={beat >= 5}
+                    title="Aarav Kapoor (sample)"
+                  />
+                  <div>
+                    <div className="preview-name">
+                      Aarav Kapoor <span className="sample-tag">(sample)</span>
+                    </div>
+                    <div className="preview-role">Senior Frontend Engineer · React Performance</div>
+                  </div>
                 </div>
                 <span className="badge mono">useCartSummary.ts</span>
               </div>
@@ -378,13 +442,16 @@ export function LandingPage({
         <section className="home-section">
           <div className="home-container">
             <div className="proof-bar">
-              <span className="mono text-xs muted">REPORT EXCERPT · ANONYMIZED</span>
+              <span className="proof-person">
+                <Avatar name="Aarav Kapoor" size={28} verified title="Sample candidate" />
+                <span className="mono text-xs muted">REPORT EXCERPT · SAMPLE</span>
+              </span>
               <span className="text-sm">
                 &ldquo;Memoized selector prevented unnecessary checkout renders — <strong>4/4</strong>{" "}
                 tests passed.&rdquo;
               </span>
               <span className="mono text-xs" style={{ color: "var(--success)", fontWeight: 600 }}>
-                8.4/10 · Advance recorded 14:22 UTC
+                8.4/10 · Advance recorded
               </span>
             </div>
           </div>
@@ -424,6 +491,49 @@ export function LandingPage({
           </div>
         </div>
       </footer>
+
+      {/* Mobile Scroll-Triggered Sticky Bottom Navigation */}
+      <nav
+        className={`home-bottom-nav ${showMobileNav ? "visible" : ""}`}
+        aria-label="Mobile quick navigation"
+        aria-hidden={!showMobileNav}
+      >
+        <a
+          href="#product"
+          className={`home-bottom-item ${activeAnchor === "home" ? "active" : ""}`}
+          onClick={() => setActiveAnchor("home")}
+        >
+          <Home size={16} />
+          <span>Home</span>
+        </a>
+        <a
+          href="#product"
+          className={`home-bottom-item ${activeAnchor === "product" ? "active" : ""}`}
+          onClick={() => setActiveAnchor("product")}
+        >
+          <Sparkles size={16} />
+          <span>Product</span>
+        </a>
+        <a
+          href="#how-it-works"
+          className={`home-bottom-item ${activeAnchor === "how-it-works" ? "active" : ""}`}
+          onClick={() => setActiveAnchor("how-it-works")}
+        >
+          <Layers size={16} />
+          <span>How it works</span>
+        </a>
+        <a
+          href="#audiences"
+          className={`home-bottom-item ${activeAnchor === "audiences" ? "active" : ""}`}
+          onClick={() => setActiveAnchor("audiences")}
+        >
+          <Building2 size={16} />
+          <span>Agencies</span>
+        </a>
+        <Link href={isAuthenticated ? "/app" : "/signup"} className="home-bottom-cta">
+          {isAuthenticated ? "Dashboard" : "Get started"}
+        </Link>
+      </nav>
     </div>
   );
 }

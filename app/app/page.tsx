@@ -24,6 +24,7 @@ import {
   Trash2,
   Video,
 } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
 import { LandingPage } from "@/components/LandingPage";
 import { Logo } from "@/components/Logo";
 
@@ -88,15 +89,6 @@ const rubricLabels: [keyof Rubric, string][] = [
   ["codeQuality", "Code quality"],
   ["communication", "Communication"],
 ];
-
-function initials(name: string) {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
 
 function nextStepForStage(stage: Stage): { label: string; nextStage?: Stage; goTo?: Section } {
   if (stage === "Applied") return { label: "Screen", nextStage: "Screening" };
@@ -2200,7 +2192,11 @@ export default function Home() {
                                       aria-expanded={isOpen}
                                     >
                                       {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                                      <span className="avatar">{initials(item.name)}</span>
+                                      <Avatar
+                                        name={item.name}
+                                        size={28}
+                                        verified={Boolean(itemReport && itemReport.overall >= 7)}
+                                      />
                                       <span>{item.name}</span>
                                     </button>
                                   </td>
@@ -2324,7 +2320,11 @@ export default function Home() {
                                 onClick={() => setExpandedCandidateId(isOpen ? null : item.id)}
                                 aria-expanded={isOpen}
                               >
-                                <span className="avatar">{initials(item.name)}</span>
+                                <Avatar
+                                  name={item.name}
+                                  size={36}
+                                  verified={Boolean(itemReport && itemReport.overall >= 7)}
+                                />
                                 <span>{item.name}</span>
                               </button>
                               <span className="mono text-sm" style={{ fontWeight: 600 }}>
@@ -2772,11 +2772,18 @@ export default function Home() {
 
               <div className="interview-grid">
                 <section className={`card stack interview-panel ${interviewTab === "context" ? "mobile-active" : ""}`}>
-                  <div>
-                    <h2>{candidate.name}</h2>
-                    <p className="muted" style={{ fontSize: 13 }}>
-                      {role.title} · {role.level}
-                    </p>
+                  <div className="person-header">
+                    <Avatar
+                      name={candidate.name}
+                      size={44}
+                      verified={Boolean(activeReport && activeReport.overall >= 7)}
+                    />
+                    <div>
+                      <h2>{candidate.name}</h2>
+                      <p className="muted" style={{ fontSize: 13 }}>
+                        {role.title} · {role.level}
+                      </p>
+                    </div>
                   </div>
                   <div className="divider" />
                   <div>
@@ -2992,9 +2999,16 @@ export default function Home() {
                               <div className="eyebrow">Technical evaluation</div>
                               {isDemoReport && <span className="badge gold">Demo report</span>}
                             </div>
-                            <h2 style={{ fontSize: 20, marginTop: 4 }}>
-                              {reportCandidate?.name} — {reportRole?.title}
-                            </h2>
+                            <div className="person-header" style={{ marginTop: 6 }}>
+                              <Avatar
+                                name={reportCandidate?.name ?? "Candidate"}
+                                size={44}
+                                verified={activeReport.overall >= 7}
+                              />
+                              <h2 style={{ fontSize: 20 }}>
+                                {reportCandidate?.name} — {reportRole?.title}
+                              </h2>
+                            </div>
                             <p className="muted" style={{ marginTop: 8 }}>
                               {activeReport.summary}
                             </p>
@@ -3309,6 +3323,7 @@ export default function Home() {
                         <div className="hairline-row" key={offer.id}>
                           <div className="stack" style={{ gap: 4 }}>
                             <div className="row wrap" style={{ justifyContent: "flex-start", gap: 8 }}>
+                              <Avatar name={offerCandidate?.name ?? offer.title} size={28} />
                               <strong>{offerCandidate?.name}</strong>
                               <span
                                 className={
@@ -3515,10 +3530,13 @@ export default function Home() {
                     <div>
                       {members.map((member) => (
                         <div className="hairline-row" key={member.userId}>
-                          <span>
-                            <strong>{member.fullName || member.email}</strong>
-                            <br />
-                            <span className="muted text-xs">{member.email}</span>
+                          <span className="person-header">
+                            <Avatar name={member.fullName || member.email} size={28} />
+                            <span>
+                              <strong>{member.fullName || member.email}</strong>
+                              <br />
+                              <span className="muted text-xs">{member.email}</span>
+                            </span>
                           </span>
                           {(activeLiveWorkspace.role === "owner" ||
                             activeLiveWorkspace.role === "admin") ? (
