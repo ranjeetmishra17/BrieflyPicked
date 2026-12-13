@@ -5331,6 +5331,141 @@ th {
   }
 }
 
+/* ==========================================================================
+   Desktop Only: Top Nav Hover Underline + Steel-Blue Left Sidebar
+   ========================================================================== */
+@media (min-width: 821px) {
+  /* 1. Top nav sliding steel-blue underline (no layout shift) */
+  .home-nav-links a {
+    position: relative;
+    padding: 6px 0;
+    transition: color 180ms ease;
+  }
+
+  .home-nav-links a::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--blue);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 200ms ease;
+  }
+
+  .home-nav-links a:hover,
+  .home-nav-links a:focus-visible,
+  .home-nav-links a.active {
+    color: var(--ink);
+  }
+
+  .home-nav-links a:hover::after,
+  .home-nav-links a:focus-visible::after,
+  .home-nav-links a.active::after {
+    transform: scaleX(1);
+  }
+
+  .home-nav-links a:focus-visible {
+    outline: none;
+  }
+
+  /* 2. Dashboard steel-blue left sidebar (main content stays white/cloud) */
+  .sidebar {
+    background: var(--blue);
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
+
+  .sidebar-brand .logo-word {
+    color: #ffffff;
+  }
+
+  .sidebar-brand .logo-mark {
+    background: #ffffff;
+    color: var(--blue);
+    border-color: rgba(255, 255, 255, 0.9);
+  }
+
+  .sidebar-brand .logo-mark i {
+    background: var(--blue);
+  }
+
+  .workspace-trigger {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+  }
+
+  .workspace-trigger:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+
+  .workspace-name {
+    color: #ffffff;
+  }
+
+  .workspace-type,
+  .workspace-chevron {
+    color: rgba(255, 255, 255, 0.78);
+  }
+
+  .workspace-menu {
+    color: var(--ink);
+  }
+
+  .sidebar-item {
+    color: rgba(255, 255, 255, 0.8);
+  }
+
+  .sidebar-item svg {
+    color: rgba(255, 255, 255, 0.82);
+  }
+
+  .sidebar-item:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+  }
+
+  .sidebar-item:hover:not(.active) svg {
+    color: #ffffff;
+  }
+
+  .sidebar-item.active {
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .sidebar-item.active svg {
+    color: #ffffff;
+  }
+
+  .sidebar-item.active::before {
+    background: #ffffff;
+  }
+
+  .sidebar-footer {
+    border-top-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .sidebar-guest-link {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.84);
+  }
+
+  .sidebar-guest-link:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.34);
+    color: #ffffff;
+    text-decoration: none;
+  }
+}
+
 @media (max-width: 390px) {
   .bp-hero-title {
     font-size: 48px;
