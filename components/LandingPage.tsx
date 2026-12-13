@@ -127,21 +127,24 @@ export function LandingPage({
               <span className="bp-hero-line">Hire on</span>
               <span className="bp-hero-line">
                 <span className="bp-hero-accent">
-                  evidence,
-                  <svg
-                    className="bp-hero-underline"
-                    viewBox="0 0 220 12"
-                    fill="none"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2 9C62 2.5 158 2 218 8.5"
-                      stroke="currentColor"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <span className="bp-hero-word">
+                    evidence
+                    <svg
+                      className="bp-hero-underline"
+                      viewBox="0 0 220 16"
+                      fill="none"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M2 12C54 3.5 148 1.5 218 9.5"
+                        stroke="#7FA6D4"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </span>
+                  ,
                 </span>
               </span>
               <span className="bp-hero-line">not resume</span>
