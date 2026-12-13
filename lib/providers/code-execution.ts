@@ -38,16 +38,16 @@ export function getCodeExecutionConfig(): {
   const rawProvider = (process.env.CODE_EXECUTION_PROVIDER ?? "").trim().toLowerCase();
   const pistonUrl = (process.env.PISTON_API_URL ?? "").trim().replace(/\/$/, "");
   const genericUrl = (process.env.CODE_EXECUTION_API_URL ?? "").trim().replace(/\/$/, "");
-  const apiUrl = pistonUrl || genericUrl;
-  if (!apiUrl) {
-    return { configured: false, provider: null, apiUrl: null };
-  }
   const provider: "judge0" | "piston" =
     rawProvider === "judge0"
       ? "judge0"
-      : rawProvider === "piston" || Boolean(pistonUrl)
+      : rawProvider === "piston" || (Boolean(pistonUrl) && !genericUrl)
         ? "piston"
         : "judge0";
+  const apiUrl = provider === "judge0" ? genericUrl : pistonUrl || genericUrl;
+  if (!apiUrl) {
+    return { configured: false, provider: null, apiUrl: null };
+  }
   return { configured: true, provider, apiUrl };
 }
 
@@ -214,14 +214,22 @@ export async function executeInSandbox(args: {
     };
   }
 
-  // Judge0 (CE / self-hosted)
+  // Judge0 (CE / RapidAPI / self-hosted)
   const languageId = args.language === "python" ? 71 : 63; // Python 3.8+, Node.js
+  let rapidApiHost: string | null = null;
+  try {
+    const parsedHost = new URL(config.apiUrl).hostname;
+    if (parsedHost.includes("rapidapi.com")) rapidApiHost = parsedHost;
+  } catch {
+    rapidApiHost = null;
+  }
   const res = await fetch(`${config.apiUrl}/submissions?base64_encoded=false&wait=true`, {
     method: "POST",
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(12000),
     headers: {
       "Content-Type": "application/json",
       ...(apiKey ? { "X-Auth-Token": apiKey, "X-RapidAPI-Key": apiKey } : {}),
+      ...(rapidApiHost ? { "X-RapidAPI-Host": rapidApiHost } : {}),
     },
     body: JSON.stringify({
       language_id: languageId,
@@ -233,7 +241,8 @@ export async function executeInSandbox(args: {
     }),
   });
   if (!res.ok) {
-    throw new Error(`Judge0 execution service error (${res.status})`);
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Judge0 execution error (${res.status})${errText ? `: ${errText.slice(0, 200)}` : ""}`);
   }
   const payload = (await res.json()) as {
     stdout?: string | null;
