@@ -3864,3 +3864,70 @@ th {
     border-top: 0;
   }
 }
+
+/* ==========================================================================
+   Desktop Side-Space & Wide Content Architecture (1280 / 1440 / 1920px)
+   ========================================================================== */
+@media (min-width: 821px) {
+  .home-container {
+    max-width: 1240px;
+    padding: 0 32px;
+  }
+
+  .home-hero {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 64px 0 68px;
+  }
+
+  .home-hero-grid {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    gap: 56px;
+  }
+
+  .preview-card {
+    padding: 24px;
+    box-shadow: 0 2px 6px rgba(11, 18, 32, 0.04), 0 14px 36px rgba(11, 18, 32, 0.06);
+  }
+
+  .home-section {
+    padding: 52px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .home-section:nth-of-type(even) {
+    background: var(--surface-subtle);
+  }
+
+  .home-section:nth-of-type(odd) {
+    background: var(--bg);
+  }
+
+  .home-section:last-of-type {
+    border-bottom: 0;
+  }
+
+  .content-body {
+    max-width: 1440px;
+    padding: 28px 36px 52px;
+  }
+
+  .content-body.wide {
+    max-width: 1560px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .home-container {
+    max-width: 1280px;
+  }
+
+  .home-hero {
+    padding: 76px 0 80px;
+  }
+
+  .home-hero-grid {
+    gap: 64px;
+  }
+}
