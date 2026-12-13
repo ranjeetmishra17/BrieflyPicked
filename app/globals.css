@@ -5143,10 +5143,9 @@ th {
   }
 
   .bp-hero {
-    min-height: calc(100svh - 60px);
-    display: flex;
-    align-items: flex-start;
-    padding: 28px 0 64px;
+    min-height: auto;
+    display: block;
+    padding: 28px 0 44px;
   }
 
   .bp-hero-inner {
