@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Building2, Check, Home, Layers, Lock, Menu, Sparkles, X } from "lucide-react";
+import { ArrowRight, Building2, Check, Home, Layers, LayoutDashboard, Lock, Menu, Sparkles, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Logo } from "@/components/Logo";
 
@@ -270,7 +270,7 @@ export function LandingPage({
                   <Avatar
                     name="Aarav Kapoor"
                     size={44}
-                    verified={beat >= 5}
+                    verified
                     title="Aarav Kapoor (sample)"
                   />
                   <div>
@@ -280,7 +280,11 @@ export function LandingPage({
                     <div className="preview-role">Senior Frontend Engineer · React Performance</div>
                   </div>
                 </div>
-                <span className="badge mono">useCartSummary.ts</span>
+                <span className="badge mono preview-file-badge">useCartSummary.ts</span>
+                <span className="preview-verified-pill">
+                  <Check size={11} strokeWidth={3} aria-hidden="true" />
+                  Claim Verified
+                </span>
               </div>
 
               <div className="preview-context">
@@ -325,7 +329,23 @@ export function LandingPage({
                 />
               </div>
 
-              {/* Integrated Verdict Rail (replaces floating badges) */}
+              {/* Compact Mobile Final-State Metrics (always Verified/Advance, zero Pending) */}
+              <div className="mobile-hero-metrics" aria-label="Sample verified interview metrics">
+                <div className="mhm-item">
+                  <span className="mhm-k">Tests</span>
+                  <span className="mhm-v">4/4</span>
+                </div>
+                <div className="mhm-item">
+                  <span className="mhm-k">Logic</span>
+                  <span className="mhm-v">8.4/10</span>
+                </div>
+                <div className="mhm-item mhm-decision">
+                  <span className="mhm-k">Decision</span>
+                  <span className="mhm-pill">Advance</span>
+                </div>
+              </div>
+
+              {/* Integrated Verdict Rail (desktop animated story) */}
               <div className="verdict-rail">
                 <div className={`verdict-cell ${beat >= 5 ? "verified" : beat >= 0 ? "lit" : ""}`}>
                   <span className="verdict-k">Claim</span>
@@ -542,8 +562,9 @@ export function LandingPage({
           <Building2 size={16} />
           <span>Agencies</span>
         </a>
-        <Link href={isAuthenticated ? "/app" : "/signup"} className="home-bottom-cta">
-          {isAuthenticated ? "Dashboard" : "Get started"}
+        <Link href={isAuthenticated ? "/app" : "/login?next=%2Fapp"} className="home-bottom-item">
+          <LayoutDashboard size={16} />
+          <span>Dashboard</span>
         </Link>
       </nav>
     </div>
