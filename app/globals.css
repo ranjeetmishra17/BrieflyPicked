@@ -5308,6 +5308,29 @@ th {
   }
 }
 
+/* ==========================================================================
+   Strict Desktop vs Mobile Homepage Isolation (Desktop = exact 014f61b)
+   ========================================================================== */
+@media (min-width: 821px) {
+  .bp-desktop-only {
+    display: block;
+  }
+
+  .bp-mobile-only {
+    display: none !important;
+  }
+}
+
+@media (max-width: 820px) {
+  .bp-desktop-only {
+    display: none !important;
+  }
+
+  .bp-mobile-only {
+    display: block;
+  }
+}
+
 @media (max-width: 390px) {
   .bp-hero-title {
     font-size: 48px;
