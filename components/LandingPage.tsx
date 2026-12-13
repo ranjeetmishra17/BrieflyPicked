@@ -13,13 +13,14 @@ const CODE_LINES = [
   "    return { subtotal, tax, total: subtotal + tax };",
   "  }, [items]);",
   "}",
+  "// Profiler: checkout re-renders 12 -> 7 (-42%)",
 ];
 
 const CHAIN_STEPS = [
   {
     id: 0,
     num: "01",
-    time: "00:00",
+    label: "Setup",
     title: "Add role & candidate",
     desc: "Save the JD, upload a private resume, and pin the claims you want verified.",
     artifact: "Resume claim pinned · Signed URL expires in 120s",
@@ -28,7 +29,7 @@ const CHAIN_STEPS = [
   {
     id: 1,
     num: "02",
-    time: "00:25",
+    label: "Interview",
     title: "Run live technical round",
     desc: "Candidate joins via an expiring guest link. Code, tests, and notes stay in one room.",
     artifact: "useCartSummary.ts · 4/4 tests passed · Note saved",
@@ -37,7 +38,7 @@ const CHAIN_STEPS = [
   {
     id: 2,
     num: "03",
-    time: "00:42",
+    label: "Decision",
     title: "Review & decide",
     desc: "Inspect evidence-linked scores, share a single report link, and record the human call.",
     artifact: "Logic 8.4/10 · Advance recorded by hiring lead",
@@ -191,7 +192,7 @@ export function LandingPage({
               </span>
 
               <h1 className="home-headline">
-                Hire on <span className="evidence-word">evidence</span>, not resume claims.
+                Hire on <span className="evidence-word">evidence</span>,<br />not resume claims.
               </h1>
 
               <p className="home-lead">
@@ -254,10 +255,10 @@ export function LandingPage({
 
               <p
                 className="preview-note"
-                style={{ opacity: beat >= 3 ? 1 : 0.45, transition: "opacity 360ms ease" }}
+                style={{ opacity: beat >= 3 ? 1 : 0.78, transition: "opacity 320ms ease" }}
               >
-                Interviewer note: &ldquo;Caught the unstable dependency before profiling and kept
-                derived totals out of component state.&rdquo;
+                Rubric: Correctness 9 · Edge cases 8 · Complexity 8.5 · Comm 8 — &ldquo;Kept derived
+                totals out of component state.&rdquo;
               </p>
 
               <div className="preview-progress" aria-hidden="true">
@@ -318,7 +319,7 @@ export function LandingPage({
                 >
                   <div className="chain-head">
                     <span className="chain-num">{s.num}</span>
-                    <span className="chain-time">{s.time}</span>
+                    <span className="chain-time">{s.label}</span>
                   </div>
                   <strong style={{ fontSize: 15, color: "var(--ink)" }}>{s.title}</strong>
                   <span className="muted text-sm">{s.desc}</span>
@@ -328,7 +329,7 @@ export function LandingPage({
 
             <div className="chain-panel" role="tabpanel">
               <div className="stack" style={{ gap: 2 }}>
-                <span className="text-xs muted">Active artifact</span>
+                <span className="text-xs muted">Sample output</span>
                 <strong className="mono text-sm">{currentStep.artifact}</strong>
               </div>
               <span className="badge solid">{currentStep.status}</span>
@@ -408,7 +409,12 @@ export function LandingPage({
       {/* Simple Footer */}
       <footer className="home-footer">
         <div className="home-container home-footer-inner">
-          <Logo />
+          <div className="stack" style={{ gap: 4 }}>
+            <Logo />
+            <span className="muted text-xs">
+              © 2026 BrieflyPicked · Hire on observed proof, not resume claims.
+            </span>
+          </div>
           <div className="home-footer-links">
             <a href="#product">Product</a>
             <a href="#how-it-works">How it works</a>

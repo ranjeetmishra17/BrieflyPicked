@@ -1532,8 +1532,8 @@ th {
 
 .preview-code-line {
   display: block;
-  opacity: 0.25;
-  transform: translateX(-4px);
+  opacity: 0.72;
+  transform: translateX(-2px);
   transition: opacity 280ms ease, transform 280ms ease;
 }
 
@@ -1749,8 +1749,8 @@ th {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  opacity: 0.45;
-  transition: opacity 420ms ease, border-color 420ms ease, background 420ms ease;
+  opacity: 0.78;
+  transition: opacity 320ms ease, border-color 320ms ease, background 320ms ease;
 }
 
 .verdict-cell.lit {
@@ -1876,6 +1876,7 @@ th {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 20px;
+  align-items: stretch;
 }
 
 .audience-agency {
@@ -1885,6 +1886,7 @@ th {
   padding: 24px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 14px;
 }
 
